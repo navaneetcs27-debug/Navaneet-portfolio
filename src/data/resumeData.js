@@ -19,7 +19,7 @@ export const resumeData = {
     // Optional external PDF link (e.g. Google Drive / hosted URL).
     // Leave empty ('') to use the PDF stored at public/resume.pdf.
     externalUrl: '',
-    defaultFileName: 'Navaneet_Resume.pdf',
+    defaultFileName: 'Navaneet Resume.pdf',
   },
 
   summary:

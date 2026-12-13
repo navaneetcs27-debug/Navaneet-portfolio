@@ -1039,6 +1039,19 @@ ul {
   gap: 10px;
 }
 
+.owner-passcode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.owner-passcode-input {
+  max-width: 260px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
 .btn-danger {
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(239, 68, 68, 0.35);

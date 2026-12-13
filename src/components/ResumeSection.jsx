@@ -5,9 +5,11 @@ import {
   Eye,
   EyeOff,
   FileText,
+  KeyRound,
   Lock,
   Mail,
   Trash2,
+  Unlock,
   Upload,
 } from 'lucide-react';
 import { resumeData } from '../data/resumeData';
@@ -37,11 +39,12 @@ function formatDate(iso) {
 export default function ResumeSection() {
   const { personal, resume } = resumeData;
   const fileInputRef = useRef(null);
+  const defaultName = resume?.defaultFileName || 'Navaneet Resume.pdf';
 
   const [loading, setLoading] = useState(true);
   const [resumeFile, setResumeFile] = useState({
     exists: false,
-    fileName: resume?.defaultFileName || 'Navaneet_Resume.pdf',
+    fileName: defaultName,
     sizeBytes: 0,
     updatedAt: '',
     url: '',
@@ -50,44 +53,20 @@ export default function ResumeSection() {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
+  // Owner panel state (local dev is pre-unlocked; production verifies server-side passcode)
+  const [ownerOpen, setOwnerOpen] = useState(IS_LOCAL_OWNER);
+  const [passcode, setPasscode] = useState('');
+  const [unlocked, setUnlocked] = useState(IS_LOCAL_OWNER);
+  const [cloudConfig, setCloudConfig] = useState({
+    blobConfigured: false,
+    passcodeConfigured: false,
+    apiAvailable: false,
+  });
+
   useEffect(() => {
     let active = true;
 
-    async function loadResumeStatus() {
-      if (resume?.externalUrl && resume.visible !== false) {
-        if (active) {
-          setResumeFile({
-            exists: true,
-            fileName: resume.defaultFileName || 'Navaneet_Resume.pdf',
-            sizeBytes: 0,
-            updatedAt: '',
-            url: resume.externalUrl,
-          });
-          setLoading(false);
-        }
-        return;
-      }
-
-      if (IS_LOCAL_OWNER) {
-        try {
-          const res = await fetch('/__owner/resume');
-          const data = await res.json();
-          if (active) {
-            setResumeFile({
-              exists: Boolean(data.exists),
-              fileName: data.fileName || resume?.defaultFileName || 'Navaneet_Resume.pdf',
-              sizeBytes: data.sizeBytes || 0,
-              updatedAt: data.updatedAt || '',
-              url: data.exists ? `/resume.pdf?v=${encodeURIComponent(data.updatedAt || Date.now())}` : '',
-            });
-            setLoading(false);
-          }
-          return;
-        } catch {
-          // Fall through to static check
-        }
-      }
-
+    async function loadStaticFallback() {
       if (resume?.visible === false) {
         if (active) setLoading(false);
         return;
@@ -116,7 +95,7 @@ export default function ResumeSection() {
         if (active) {
           setResumeFile({
             exists: true,
-            fileName: meta.fileName || resume?.defaultFileName || 'Navaneet_Resume.pdf',
+            fileName: meta.fileName || defaultName,
             sizeBytes: meta.sizeBytes || Number(headRes.headers.get('content-length')) || 0,
             updatedAt: meta.updatedAt || '',
             url: '/resume.pdf',
@@ -128,11 +107,116 @@ export default function ResumeSection() {
       }
     }
 
+    async function loadResumeStatus() {
+      if (resume?.externalUrl && resume.visible !== false) {
+        if (active) {
+          setResumeFile({
+            exists: true,
+            fileName: defaultName,
+            sizeBytes: 0,
+            updatedAt: '',
+            url: resume.externalUrl,
+          });
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (IS_LOCAL_OWNER) {
+        try {
+          const res = await fetch('/__owner/resume');
+          const data = await res.json();
+          if (active) {
+            setResumeFile({
+              exists: Boolean(data.exists),
+              fileName: data.fileName || defaultName,
+              sizeBytes: data.sizeBytes || 0,
+              updatedAt: data.updatedAt || '',
+              url: data.exists ? `/resume.pdf?v=${encodeURIComponent(data.updatedAt || Date.now())}` : '',
+            });
+            setLoading(false);
+          }
+          return;
+        } catch {
+          // Fall through to static check
+        }
+      }
+
+      // Production: check Vercel Function /api/resume first
+      try {
+        const apiRes = await fetch('/api/resume', { cache: 'no-store' });
+        const apiType = apiRes.headers.get('content-type') || '';
+        if (apiRes.ok && apiType.includes('application/json')) {
+          const apiData = await apiRes.json();
+          if (active) {
+            setCloudConfig({
+              blobConfigured: Boolean(apiData.blobConfigured),
+              passcodeConfigured: Boolean(apiData.passcodeConfigured),
+              apiAvailable: true,
+            });
+          }
+
+          if (apiData.source === 'blob') {
+            if (active) {
+              setResumeFile({
+                exists: Boolean(apiData.exists),
+                fileName: apiData.fileName || defaultName,
+                sizeBytes: apiData.sizeBytes || 0,
+                updatedAt: apiData.updatedAt || '',
+                url: apiData.exists ? apiData.url : '',
+              });
+              setLoading(false);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Fallback to static asset in public/
+      }
+
+      await loadStaticFallback();
+    }
+
     loadResumeStatus();
     return () => {
       active = false;
     };
-  }, [resume]);
+  }, [defaultName, resume]);
+
+  const handleVerifyPasscode = async (e) => {
+    e.preventDefault();
+    if (!passcode.trim()) return;
+
+    setBusy(true);
+    setFeedback({ type: '', text: '' });
+
+    try {
+      const res = await fetch('/api/resume', {
+        method: 'POST',
+        headers: {
+          'X-Owner-Action': 'verify',
+          'X-Owner-Passcode': passcode,
+        },
+      });
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json() : {};
+
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: data.error || 'Could not verify owner passcode on the server.',
+        });
+        return;
+      }
+
+      setUnlocked(true);
+      setFeedback({ type: 'success', text: 'Owner mode unlocked.' });
+    } catch {
+      setFeedback({ type: 'error', text: 'Network error while verifying passcode.' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleUpload = async (event) => {
     const file = event.target.files?.[0];
@@ -149,12 +233,18 @@ export default function ResumeSection() {
 
     try {
       const buffer = await file.arrayBuffer();
-      const res = await fetch('/__owner/resume', {
+      const endpoint = IS_LOCAL_OWNER ? '/__owner/resume' : '/api/resume';
+      const headers = {
+        'Content-Type': 'application/pdf',
+        'X-Resume-Filename': file.name,
+      };
+      if (!IS_LOCAL_OWNER) {
+        headers['X-Owner-Passcode'] = passcode;
+      }
+
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/pdf',
-          'X-Resume-Filename': file.name,
-        },
+        headers,
         body: buffer,
       });
 
@@ -166,17 +256,21 @@ export default function ResumeSection() {
 
       setResumeFile({
         exists: true,
-        fileName: data.fileName,
-        sizeBytes: data.sizeBytes,
-        updatedAt: data.updatedAt,
-        url: `/resume.pdf?v=${encodeURIComponent(data.updatedAt)}`,
+        fileName: data.fileName || defaultName,
+        sizeBytes: data.sizeBytes || 0,
+        updatedAt: data.updatedAt || '',
+        url: IS_LOCAL_OWNER
+          ? `/resume.pdf?v=${encodeURIComponent(data.updatedAt)}`
+          : data.url,
       });
       setFeedback({
         type: 'success',
-        text: `Saved "${data.fileName}" to public/resume.pdf. Commit & deploy to publish this update live.`,
+        text: IS_LOCAL_OWNER
+          ? `Saved "${data.fileName}" to public/resume.pdf. Commit & deploy to update live.`
+          : `Updated live resume "${data.fileName}" for all visitors.`,
       });
     } catch {
-      setFeedback({ type: 'error', text: 'Could not upload resume to local dev server.' });
+      setFeedback({ type: 'error', text: 'Could not upload resume.' });
     } finally {
       setBusy(false);
     }
@@ -187,26 +281,32 @@ export default function ResumeSection() {
     setFeedback({ type: '', text: '' });
 
     try {
-      const res = await fetch('/__owner/resume', { method: 'DELETE' });
+      const endpoint = IS_LOCAL_OWNER ? '/__owner/resume' : '/api/resume';
+      const headers = IS_LOCAL_OWNER ? {} : { 'X-Owner-Passcode': passcode };
+      const res = await fetch(endpoint, { method: 'DELETE', headers });
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        setFeedback({ type: 'error', text: 'Failed to remove resume.' });
+        setFeedback({ type: 'error', text: data.error || 'Failed to remove resume.' });
         return;
       }
 
       setShowPreview(false);
       setResumeFile({
         exists: false,
-        fileName: resume?.defaultFileName || 'Navaneet_Resume.pdf',
+        fileName: defaultName,
         sizeBytes: 0,
         updatedAt: '',
         url: '',
       });
       setFeedback({
         type: 'success',
-        text: 'Removed public/resume.pdf. Commit & deploy to remove it from the live site.',
+        text: IS_LOCAL_OWNER
+          ? 'Removed public/resume.pdf. Commit & deploy to remove it live.'
+          : 'Resume removed from live site.',
       });
     } catch {
-      setFeedback({ type: 'error', text: 'Could not remove resume from local dev server.' });
+      setFeedback({ type: 'error', text: 'Could not remove resume.' });
     } finally {
       setBusy(false);
     }
@@ -301,6 +401,21 @@ export default function ResumeSection() {
                   </a>
                 )
               )}
+
+              {!IS_LOCAL_OWNER && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setOwnerOpen((prev) => !prev);
+                    setFeedback({ type: '', text: '' });
+                  }}
+                  title="Owner resume management"
+                >
+                  {unlocked ? <Unlock size={15} /> : <Lock size={15} />}
+                  <span>Owner</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -314,49 +429,97 @@ export default function ResumeSection() {
             </div>
           )}
 
-          {IS_LOCAL_OWNER && (
+          {ownerOpen && (
             <div className="owner-panel">
               <div className="owner-panel-header">
                 <div className="owner-badge">
-                  <Lock size={14} />
-                  <span>Owner Controls (Local Dev Only)</span>
+                  {unlocked ? <Unlock size={14} /> : <Lock size={14} />}
+                  <span>
+                    {IS_LOCAL_OWNER
+                      ? 'Owner Controls (Local Dev)'
+                      : 'Owner Resume Management'}
+                  </span>
                 </div>
                 <span className="owner-hint">
-                  Hidden automatically in production builds so only you can add or remove your resume.
+                  {IS_LOCAL_OWNER
+                    ? 'Saves directly to public/resume.pdf.'
+                    : 'Protected by server-side OWNER_PASSCODE & Vercel Blob storage.'}
                 </span>
               </div>
 
-              <div className="owner-panel-actions">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  onChange={handleUpload}
-                  style={{ display: 'none' }}
-                />
+              {!IS_LOCAL_OWNER &&
+                cloudConfig.apiAvailable &&
+                (!cloudConfig.blobConfigured || !cloudConfig.passcodeConfigured) && (
+                  <p className="owner-hint" style={{ margin: 0 }}>
+                    Setup required in Vercel Dashboard &rarr; Settings &rarr; Environment Variables:
+                    add <code>BLOB_READ_WRITE_TOKEN</code> (via Vercel Storage &rarr; Blob) and{' '}
+                    <code>OWNER_PASSCODE</code>, then redeploy.
+                  </p>
+                )}
 
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={busy}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={15} />
-                  <span>{resumeFile.exists ? 'Replace Resume PDF' : 'Upload Resume PDF'}</span>
-                </button>
+              {!unlocked ? (
+                <form onSubmit={handleVerifyPasscode} className="owner-passcode-row">
+                  <input
+                    type="password"
+                    className="input owner-passcode-input"
+                    placeholder="Enter owner passcode"
+                    value={passcode}
+                    onChange={(e) => setPasscode(e.target.value)}
+                    required
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                    <KeyRound size={15} />
+                    <span>Unlock</span>
+                  </button>
+                </form>
+              ) : (
+                <div className="owner-panel-actions">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={handleUpload}
+                    style={{ display: 'none' }}
+                  />
 
-                {resumeFile.exists && (
                   <button
                     type="button"
-                    className="btn btn-danger btn-sm"
+                    className="btn btn-primary btn-sm"
                     disabled={busy}
-                    onClick={handleRemove}
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Trash2 size={15} />
-                    <span>Remove Resume</span>
+                    <Upload size={15} />
+                    <span>{resumeFile.exists ? 'Replace Resume PDF' : 'Upload Resume PDF'}</span>
                   </button>
-                )}
-              </div>
+
+                  {resumeFile.exists && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      disabled={busy}
+                      onClick={handleRemove}
+                    >
+                      <Trash2 size={15} />
+                      <span>Remove Resume</span>
+                    </button>
+                  )}
+
+                  {!IS_LOCAL_OWNER && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        setUnlocked(false);
+                        setPasscode('');
+                        setFeedback({ type: '', text: '' });
+                      }}
+                    >
+                      <Lock size={15} />
+                      <span>Lock</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {feedback.text && (
                 <p

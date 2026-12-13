@@ -33,8 +33,9 @@ function readPdfStatus(pdfPath, metaPath, fallbackName) {
 }
 
 function sanitizeFileName(rawName, fallbackName) {
-  const base = path.basename(rawName || fallbackName).replace(/[^a-zA-Z0-9._-]/g, '_');
-  return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
+  const base = path.basename(rawName || fallbackName).replace(/[^a-zA-Z0-9 ._-]/g, '_').trim();
+  const clean = base || fallbackName;
+  return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
 }
 
 function servePdfFile(req, res, next, pdfPath, metaPath, fallbackName) {
@@ -140,7 +141,7 @@ function localOwnerAssetsPlugin() {
     name: 'local-owner-assets',
     configureServer(server) {
       server.middlewares.use('/resume.pdf', (req, res, next) => {
-        servePdfFile(req, res, next, RESUME_PDF_PATH, RESUME_META_PATH, 'Navaneet_Resume.pdf');
+        servePdfFile(req, res, next, RESUME_PDF_PATH, RESUME_META_PATH, 'Navaneet Resume.pdf');
       });
 
       server.middlewares.use('/__owner/resume', (req, res) => {
@@ -148,7 +149,7 @@ function localOwnerAssetsPlugin() {
           targetDir: PUBLIC_DIR,
           pdfPath: RESUME_PDF_PATH,
           metaPath: RESUME_META_PATH,
-          fallbackName: 'Navaneet_Resume.pdf',
+          fallbackName: 'Navaneet Resume.pdf',
           filenameHeader: 'x-resume-filename',
         });
       });
