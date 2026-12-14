@@ -10,6 +10,27 @@ import {
   X,
 } from 'lucide-react';
 
+function getDetailBoxes(certificate) {
+  if (certificate.breakdown) {
+    return [
+      { label: 'Recipient', value: certificate.recipient },
+      { label: 'Duration & Period', value: `${certificate.duration} · ${certificate.period}` },
+      {
+        label: 'Consolidated Score',
+        value: `${certificate.score} (${certificate.breakdown})`,
+      },
+      { label: 'Credits & Cohort', value: certificate.credits },
+    ];
+  }
+
+  return [
+    { label: 'Recipient', value: certificate.recipient },
+    { label: 'Institution', value: certificate.institution },
+    { label: 'Duration & Period', value: `${certificate.duration} · ${certificate.period}` },
+    { label: 'Internship Grade', value: certificate.gradeLabel },
+  ];
+}
+
 export default function CertificateModal({ certificate, pdfInfo, onClose }) {
   const [copied, setCopied] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
@@ -23,6 +44,9 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
 
   const pdfUrl = pdfInfo?.url || certificate.fileUrl || '';
   const pdfFileName = pdfInfo?.fileName || `${certificate.id}.pdf`;
+  const badgeLabel = certificate.badgeLabel || 'AICTE – EduSkills Virtual Internship';
+  const idLabel = certificate.idLabel || 'Certificate ID';
+  const detailBoxes = getDetailBoxes(certificate);
 
   const handleCopyId = async () => {
     try {
@@ -47,7 +71,7 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
           <div>
             <span className="badge badge-emerald" style={{ marginBottom: 8 }}>
               <ShieldCheck size={13} />
-              AICTE – EduSkills Virtual Internship
+              {badgeLabel}
             </span>
             <h3 id="cert-modal-title" className="project-title">
               {certificate.title}
@@ -58,7 +82,7 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
             type="button"
             className="icon-btn"
             onClick={onClose}
-            aria-label="Close internship certificate modal"
+            aria-label="Close certificate modal"
           >
             <X size={18} />
           </button>
@@ -69,29 +93,17 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
         </p>
 
         <div className="arch-grid">
-          <div className="arch-box">
-            <strong>Recipient</strong>
-            <p>{certificate.recipient}</p>
-          </div>
-          <div className="arch-box">
-            <strong>Institution</strong>
-            <p>{certificate.institution}</p>
-          </div>
-          <div className="arch-box">
-            <strong>Duration &amp; Period</strong>
-            <p>
-              {certificate.duration} · {certificate.period}
-            </p>
-          </div>
-          <div className="arch-box">
-            <strong>Internship Grade</strong>
-            <p>{certificate.gradeLabel}</p>
-          </div>
+          {detailBoxes.map((box) => (
+            <div key={box.label} className="arch-box">
+              <strong>{box.label}</strong>
+              <p>{box.value}</p>
+            </div>
+          ))}
         </div>
 
         <div className="edu-item" style={{ marginBottom: 16 }}>
           <div>
-            <div className="contact-label">Certificate ID</div>
+            <div className="contact-label">{idLabel}</div>
             <div
               className="contact-value"
               style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem' }}
@@ -101,7 +113,7 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
           </div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyId}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copied ? 'Copied' : 'Copy ID'}</span>
+            <span>{copied ? 'Copied' : `Copy ${idLabel}`}</span>
           </button>
         </div>
 

@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Award, Download, ExternalLink, GraduationCap, ShieldCheck, Trophy } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  Download,
+  ExternalLink,
+  GraduationCap,
+  ShieldCheck,
+  Trophy,
+} from 'lucide-react';
 import { resumeData } from '../data/resumeData';
 import { useCertificatePdfs } from '../utils/certificatePdfs';
 import CertificateModal from './CertificateModal';
@@ -130,6 +138,74 @@ export default function CredentialsSection() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="card">
+              <h3 className="skill-card-title" style={{ marginBottom: 16 }}>
+                <BookOpen size={20} style={{ color: 'var(--accent-primary)' }} />
+                <span>Courses Completed (NPTEL · Swayam)</span>
+              </h3>
+
+              <div className="stack-list">
+                {resumeData.nptelCertificates.map((cert) => {
+                  const pdfInfo = certFiles[cert.id];
+                  const pdfUrl = pdfInfo?.url || cert.fileUrl || '';
+
+                  return (
+                    <div key={cert.id} className="edu-item">
+                      <div>
+                        <div className="edu-title">{cert.title}</div>
+                        <div className="edu-sub">
+                          {cert.duration} · {cert.period} · Roll No:{' '}
+                          <span style={{ fontFamily: 'var(--font-mono)' }}>{cert.certificateId}</span>
+                        </div>
+                        <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setSelectedCert(cert)}
+                          >
+                            <Award size={14} />
+                            <span>View Certificate</span>
+                          </button>
+
+                          {pdfUrl && (
+                            <a
+                              href={pdfUrl}
+                              download={pdfInfo?.fileName || `${cert.id}.pdf`}
+                              className="btn btn-primary btn-sm"
+                            >
+                              <Download size={14} />
+                              <span>Download PDF</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        className={`badge ${
+                          cert.badge.includes('Elite') ? 'badge-emerald' : 'badge-accent'
+                        }`}
+                        style={{ flexShrink: 0 }}
+                      >
+                        {cert.badge}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {resumeData.nptelSummary && (
+                <p
+                  style={{
+                    margin: '14px 0 0',
+                    fontSize: '0.86rem',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {resumeData.nptelSummary}
+                </p>
+              )}
             </div>
 
             <div className="card">

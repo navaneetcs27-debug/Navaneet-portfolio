@@ -13,7 +13,10 @@ export function useCertificatePdfs() {
   const [certFiles, setCertFiles] = useState({});
 
   const refresh = useCallback(async () => {
-    const certs = resumeData.internshipCertificates || [];
+    const certs = [
+      ...(resumeData.internshipCertificates || []),
+      ...(resumeData.nptelCertificates || []),
+    ];
 
     if (IS_LOCAL_OWNER) {
       try {

@@ -212,6 +212,48 @@ export const resumeData = {
     },
   ],
 
+  nptelSummary:
+    'These courses helped me gain a better understanding of online privacy, data security, social media platforms, and the structure and analysis of social networks.',
+
+  nptelCertificates: [
+    {
+      id: 'nptel-privacy-security-2026',
+      badgeLabel: 'NPTEL Online Certification · Elite',
+      title: 'Privacy and Security in Online Social Media',
+      issuer: 'NPTEL Online Certification (IIIT Hyderabad · Swayam · MoE, Govt. of India)',
+      recipient: 'Navaneet',
+      duration: '12 week course',
+      period: 'Jul–Oct 2026',
+      score: '63%',
+      badge: '63% · Elite',
+      breakdown: 'Online Assignments: 22.14/25 · Proctored Exam: 40.5/75',
+      credits: '4 credits recommended · 28,451 registered',
+      idLabel: 'Roll No',
+      certificateId: 'NPTEL26CS141S1088504013',
+      signatories:
+        'Prof. Kishore Kothapalli (IIIT Hyderabad) & Prof. Andrew Thangaraj (NPTEL Coordinator, IIT Madras)',
+      fileUrl: '',
+    },
+    {
+      id: 'nptel-social-networks-2026',
+      badgeLabel: 'NPTEL Online Certification',
+      title: 'Social Networks',
+      issuer: 'NPTEL Online Certification (IIT Madras · Swayam · MoE, Govt. of India)',
+      recipient: 'Navaneet',
+      duration: '12 week course',
+      period: 'Jul–Oct 2026',
+      score: '55%',
+      badge: '55% · Certified',
+      breakdown: 'Online Assignments: 24.53/25 · Proctored Exam: 30/75',
+      credits: '4 credits recommended · 5,696 registered',
+      idLabel: 'Roll No',
+      certificateId: 'NPTEL26CS135S988504013',
+      signatories:
+        'Prof. Andrew Thangaraj (IITM) & Prof. Vignesh Muthuvijayan (NPTEL Coordinator, IIT Madras)',
+      fileUrl: '',
+    },
+  ],
+
   certifications: [
     {
       issuer: 'Infosys Springboard',
