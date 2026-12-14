@@ -398,6 +398,92 @@ ul {
   gap: 7px;
 }
 
+/* Hero Showcase & Profile Photo Card */
+.hero-showcase {
+  display: grid;
+  gap: 18px;
+}
+
+.profile-card {
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+  backdrop-filter: blur(12px);
+}
+
+.profile-card-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.profile-avatar-frame {
+  width: 120px;
+  height: 138px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  padding: 2px;
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  box-shadow: 0 12px 28px -14px var(--accent-glow);
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: calc(var(--radius-md) - 2px);
+  object-fit: cover;
+  object-position: top center;
+  background: var(--bg-secondary);
+}
+
+.profile-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: var(--bg-secondary);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+}
+
+.profile-card-info {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.profile-card-name {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.profile-card-role {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--accent-primary);
+}
+
+.profile-card-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.profile-edit-btn {
+  width: fit-content;
+}
+
 /* Terminal / Profile Card */
 .terminal-card {
   border-radius: var(--radius-lg);

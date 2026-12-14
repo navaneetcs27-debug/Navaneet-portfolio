@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Download,
   ExternalLink,
@@ -13,8 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { resumeData } from '../data/resumeData';
-
-const IS_LOCAL_OWNER = import.meta.env.DEV;
+import { useOwnerAsset } from '../utils/useOwnerAsset';
 
 function formatBytes(bytes) {
   if (!bytes || Number.isNaN(bytes)) return '';
@@ -40,183 +39,22 @@ export default function ResumeSection() {
   const { personal, resume } = resumeData;
   const fileInputRef = useRef(null);
   const defaultName = resume?.defaultFileName || 'Navaneet Resume.pdf';
-
-  const [loading, setLoading] = useState(true);
-  const [resumeFile, setResumeFile] = useState({
-    exists: false,
-    fileName: defaultName,
-    sizeBytes: 0,
-    updatedAt: '',
-    url: '',
-  });
   const [showPreview, setShowPreview] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-  // Owner panel state (local dev is pre-unlocked; production verifies server-side passcode)
-  const [ownerOpen, setOwnerOpen] = useState(IS_LOCAL_OWNER);
-  const [passcode, setPasscode] = useState('');
-  const [unlocked, setUnlocked] = useState(IS_LOCAL_OWNER);
-  const [cloudConfig, setCloudConfig] = useState({
-    blobConfigured: false,
-    passcodeConfigured: false,
-    apiAvailable: false,
+  const assetState = useOwnerAsset({
+    devEndpoint: '/__owner/resume',
+    apiEndpoint: '/api/resume',
+    staticUrl: '/resume.pdf',
+    staticMetaUrl: '/resume-meta.json',
+    expectedMimePrefix: 'application/pdf',
+    defaultFileName: defaultName,
+    filenameHeader: 'x-resume-filename',
+    externalUrl: resume?.externalUrl || '',
+    visible: resume?.visible !== false,
+    assetLabel: 'resume',
   });
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadStaticFallback() {
-      if (resume?.visible === false) {
-        if (active) setLoading(false);
-        return;
-      }
-
-      try {
-        const headRes = await fetch('/resume.pdf', { method: 'HEAD' });
-        const contentType = headRes.headers.get('content-type') || '';
-        const pdfExists = headRes.ok && contentType.includes('application/pdf');
-
-        if (!pdfExists) {
-          if (active) setLoading(false);
-          return;
-        }
-
-        let meta = {};
-        try {
-          const metaRes = await fetch('/resume-meta.json');
-          if (metaRes.ok && (metaRes.headers.get('content-type') || '').includes('application/json')) {
-            meta = await metaRes.json();
-          }
-        } catch {
-          meta = {};
-        }
-
-        if (active) {
-          setResumeFile({
-            exists: true,
-            fileName: meta.fileName || defaultName,
-            sizeBytes: meta.sizeBytes || Number(headRes.headers.get('content-length')) || 0,
-            updatedAt: meta.updatedAt || '',
-            url: '/resume.pdf',
-          });
-          setLoading(false);
-        }
-      } catch {
-        if (active) setLoading(false);
-      }
-    }
-
-    async function loadResumeStatus() {
-      if (resume?.externalUrl && resume.visible !== false) {
-        if (active) {
-          setResumeFile({
-            exists: true,
-            fileName: defaultName,
-            sizeBytes: 0,
-            updatedAt: '',
-            url: resume.externalUrl,
-          });
-          setLoading(false);
-        }
-        return;
-      }
-
-      if (IS_LOCAL_OWNER) {
-        try {
-          const res = await fetch('/__owner/resume');
-          const data = await res.json();
-          if (active) {
-            setResumeFile({
-              exists: Boolean(data.exists),
-              fileName: data.fileName || defaultName,
-              sizeBytes: data.sizeBytes || 0,
-              updatedAt: data.updatedAt || '',
-              url: data.exists ? `/resume.pdf?v=${encodeURIComponent(data.updatedAt || Date.now())}` : '',
-            });
-            setLoading(false);
-          }
-          return;
-        } catch {
-          // Fall through to static check
-        }
-      }
-
-      // Production: check Vercel Function /api/resume first
-      try {
-        const apiRes = await fetch('/api/resume', { cache: 'no-store' });
-        const apiType = apiRes.headers.get('content-type') || '';
-        if (apiRes.ok && apiType.includes('application/json')) {
-          const apiData = await apiRes.json();
-          if (active) {
-            setCloudConfig({
-              blobConfigured: Boolean(apiData.blobConfigured),
-              passcodeConfigured: Boolean(apiData.passcodeConfigured),
-              apiAvailable: true,
-            });
-          }
-
-          if (apiData.source === 'blob') {
-            if (active) {
-              setResumeFile({
-                exists: Boolean(apiData.exists),
-                fileName: apiData.fileName || defaultName,
-                sizeBytes: apiData.sizeBytes || 0,
-                updatedAt: apiData.updatedAt || '',
-                url: apiData.exists ? apiData.url : '',
-              });
-              setLoading(false);
-            }
-            return;
-          }
-        }
-      } catch {
-        // Fallback to static asset in public/
-      }
-
-      await loadStaticFallback();
-    }
-
-    loadResumeStatus();
-    return () => {
-      active = false;
-    };
-  }, [defaultName, resume]);
-
-  const handleVerifyPasscode = async (e) => {
-    e.preventDefault();
-    if (!passcode.trim()) return;
-
-    setBusy(true);
-    setFeedback({ type: '', text: '' });
-
-    try {
-      const res = await fetch('/api/resume', {
-        method: 'POST',
-        headers: {
-          'X-Owner-Action': 'verify',
-          'X-Owner-Passcode': passcode,
-        },
-      });
-      const contentType = res.headers.get('content-type') || '';
-      const data = contentType.includes('application/json') ? await res.json() : {};
-
-      if (!res.ok) {
-        setFeedback({
-          type: 'error',
-          text: data.error || 'Could not verify owner passcode on the server.',
-        });
-        return;
-      }
-
-      setUnlocked(true);
-      setFeedback({ type: 'success', text: 'Owner mode unlocked.' });
-    } catch {
-      setFeedback({ type: 'error', text: 'Network error while verifying passcode.' });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [ownerOpen, setOwnerOpen] = useState(assetState.isLocalOwner);
 
   const handleUpload = async (event) => {
     const file = event.target.files?.[0];
@@ -224,95 +62,21 @@ export default function ResumeSection() {
     if (!file) return;
 
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setFeedback({ type: 'error', text: 'Please select a valid PDF file (.pdf).' });
+      assetState.setFeedback({ type: 'error', text: 'Please select a valid PDF file (.pdf).' });
       return;
     }
 
-    setBusy(true);
-    setFeedback({ type: '', text: '' });
-
-    try {
-      const buffer = await file.arrayBuffer();
-      const endpoint = IS_LOCAL_OWNER ? '/__owner/resume' : '/api/resume';
-      const headers = {
-        'Content-Type': 'application/pdf',
-        'X-Resume-Filename': file.name,
-      };
-      if (!IS_LOCAL_OWNER) {
-        headers['X-Owner-Passcode'] = passcode;
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: buffer,
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'error', text: data.error || 'Failed to save resume.' });
-        return;
-      }
-
-      setResumeFile({
-        exists: true,
-        fileName: data.fileName || defaultName,
-        sizeBytes: data.sizeBytes || 0,
-        updatedAt: data.updatedAt || '',
-        url: IS_LOCAL_OWNER
-          ? `/resume.pdf?v=${encodeURIComponent(data.updatedAt)}`
-          : data.url,
-      });
-      setFeedback({
-        type: 'success',
-        text: IS_LOCAL_OWNER
-          ? `Saved "${data.fileName}" to public/resume.pdf. Commit & deploy to update live.`
-          : `Updated live resume "${data.fileName}" for all visitors.`,
-      });
-    } catch {
-      setFeedback({ type: 'error', text: 'Could not upload resume.' });
-    } finally {
-      setBusy(false);
-    }
+    await assetState.uploadFile(file);
   };
 
   const handleRemove = async () => {
-    setBusy(true);
-    setFeedback({ type: '', text: '' });
-
-    try {
-      const endpoint = IS_LOCAL_OWNER ? '/__owner/resume' : '/api/resume';
-      const headers = IS_LOCAL_OWNER ? {} : { 'X-Owner-Passcode': passcode };
-      const res = await fetch(endpoint, { method: 'DELETE', headers });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setFeedback({ type: 'error', text: data.error || 'Failed to remove resume.' });
-        return;
-      }
-
+    const ok = await assetState.removeFile();
+    if (ok) {
       setShowPreview(false);
-      setResumeFile({
-        exists: false,
-        fileName: defaultName,
-        sizeBytes: 0,
-        updatedAt: '',
-        url: '',
-      });
-      setFeedback({
-        type: 'success',
-        text: IS_LOCAL_OWNER
-          ? 'Removed public/resume.pdf. Commit & deploy to remove it live.'
-          : 'Resume removed from live site.',
-      });
-    } catch {
-      setFeedback({ type: 'error', text: 'Could not remove resume.' });
-    } finally {
-      setBusy(false);
     }
   };
 
-  const isPubliclyVisible = resume?.visible !== false && resumeFile.exists;
+  const isPubliclyVisible = resume?.visible !== false && assetState.asset.exists;
 
   return (
     <section id="resume" className="section">
@@ -333,19 +97,21 @@ export default function ResumeSection() {
               </div>
               <div>
                 <h3 className="resume-file-title">
-                  {loading
+                  {assetState.loading
                     ? 'Checking resume availability...'
                     : isPubliclyVisible
-                      ? resumeFile.fileName
+                      ? assetState.asset.fileName
                       : 'Resume Not Currently Attached'}
                 </h3>
                 <p className="resume-file-meta">
                   {isPubliclyVisible ? (
                     <>
                       <span>PDF Document</span>
-                      {resumeFile.sizeBytes > 0 && <span> · {formatBytes(resumeFile.sizeBytes)}</span>}
-                      {resumeFile.updatedAt && (
-                        <span> · Updated {formatDate(resumeFile.updatedAt)}</span>
+                      {assetState.asset.sizeBytes > 0 && (
+                        <span> · {formatBytes(assetState.asset.sizeBytes)}</span>
+                      )}
+                      {assetState.asset.updatedAt && (
+                        <span> · Updated {formatDate(assetState.asset.updatedAt)}</span>
                       )}
                     </>
                   ) : (
@@ -372,7 +138,7 @@ export default function ResumeSection() {
                   </button>
 
                   <a
-                    href={resumeFile.url}
+                    href={assetState.asset.url}
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-secondary btn-sm"
@@ -382,8 +148,8 @@ export default function ResumeSection() {
                   </a>
 
                   <a
-                    href={resumeFile.url}
-                    download={resumeFile.fileName}
+                    href={assetState.asset.url}
+                    download={assetState.asset.fileName}
                     className="btn btn-primary btn-sm"
                   >
                     <Download size={15} />
@@ -391,7 +157,7 @@ export default function ResumeSection() {
                   </a>
                 </>
               ) : (
-                !loading && (
+                !assetState.loading && (
                   <a
                     href={`mailto:${personal.email}?subject=${encodeURIComponent('Resume Request')}`}
                     className="btn btn-primary btn-sm"
@@ -402,17 +168,17 @@ export default function ResumeSection() {
                 )
               )}
 
-              {!IS_LOCAL_OWNER && (
+              {!assetState.isLocalOwner && (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() => {
                     setOwnerOpen((prev) => !prev);
-                    setFeedback({ type: '', text: '' });
+                    assetState.setFeedback({ type: '', text: '' });
                   }}
                   title="Owner resume management"
                 >
-                  {unlocked ? <Unlock size={15} /> : <Lock size={15} />}
+                  {assetState.unlocked ? <Unlock size={15} /> : <Lock size={15} />}
                   <span>Owner</span>
                 </button>
               )}
@@ -422,7 +188,7 @@ export default function ResumeSection() {
           {showPreview && isPubliclyVisible && (
             <div className="resume-preview-wrap">
               <iframe
-                src={resumeFile.url}
+                src={assetState.asset.url}
                 title={`${personal.name} Resume Preview`}
                 className="resume-preview-frame"
               />
@@ -433,41 +199,41 @@ export default function ResumeSection() {
             <div className="owner-panel">
               <div className="owner-panel-header">
                 <div className="owner-badge">
-                  {unlocked ? <Unlock size={14} /> : <Lock size={14} />}
+                  {assetState.unlocked ? <Unlock size={14} /> : <Lock size={14} />}
                   <span>
-                    {IS_LOCAL_OWNER
+                    {assetState.isLocalOwner
                       ? 'Owner Controls (Local Dev)'
                       : 'Owner Resume Management'}
                   </span>
                 </div>
                 <span className="owner-hint">
-                  {IS_LOCAL_OWNER
+                  {assetState.isLocalOwner
                     ? 'Saves directly to public/resume.pdf.'
                     : 'Protected by server-side OWNER_PASSCODE & Vercel Blob storage.'}
                 </span>
               </div>
 
-              {!IS_LOCAL_OWNER &&
-                cloudConfig.apiAvailable &&
-                (!cloudConfig.blobConfigured || !cloudConfig.passcodeConfigured) && (
+              {!assetState.isLocalOwner &&
+                assetState.cloudConfig.apiAvailable &&
+                (!assetState.cloudConfig.blobConfigured ||
+                  !assetState.cloudConfig.passcodeConfigured) && (
                   <p className="owner-hint" style={{ margin: 0 }}>
                     Setup required in Vercel Dashboard &rarr; Settings &rarr; Environment Variables:
-                    add <code>BLOB_READ_WRITE_TOKEN</code> (via Vercel Storage &rarr; Blob) and{' '}
-                    <code>OWNER_PASSCODE</code>, then redeploy.
+                    connect Vercel Blob storage and add <code>OWNER_PASSCODE</code>, then redeploy.
                   </p>
                 )}
 
-              {!unlocked ? (
-                <form onSubmit={handleVerifyPasscode} className="owner-passcode-row">
+              {!assetState.unlocked ? (
+                <form onSubmit={assetState.verifyPasscode} className="owner-passcode-row">
                   <input
                     type="password"
                     className="input owner-passcode-input"
                     placeholder="Enter owner passcode"
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
+                    value={assetState.passcode}
+                    onChange={(e) => assetState.setPasscode(e.target.value)}
                     required
                   />
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={assetState.busy}>
                     <KeyRound size={15} />
                     <span>Unlock</span>
                   </button>
@@ -485,18 +251,20 @@ export default function ResumeSection() {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    disabled={busy}
+                    disabled={assetState.busy}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <Upload size={15} />
-                    <span>{resumeFile.exists ? 'Replace Resume PDF' : 'Upload Resume PDF'}</span>
+                    <span>
+                      {assetState.asset.exists ? 'Replace Resume PDF' : 'Upload Resume PDF'}
+                    </span>
                   </button>
 
-                  {resumeFile.exists && (
+                  {assetState.asset.exists && (
                     <button
                       type="button"
                       className="btn btn-danger btn-sm"
-                      disabled={busy}
+                      disabled={assetState.busy}
                       onClick={handleRemove}
                     >
                       <Trash2 size={15} />
@@ -504,15 +272,11 @@ export default function ResumeSection() {
                     </button>
                   )}
 
-                  {!IS_LOCAL_OWNER && (
+                  {!assetState.isLocalOwner && (
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setUnlocked(false);
-                        setPasscode('');
-                        setFeedback({ type: '', text: '' });
-                      }}
+                      onClick={assetState.lock}
                     >
                       <Lock size={15} />
                       <span>Lock</span>
@@ -521,13 +285,15 @@ export default function ResumeSection() {
                 </div>
               )}
 
-              {feedback.text && (
+              {assetState.feedback.text && (
                 <p
                   className={`owner-feedback ${
-                    feedback.type === 'error' ? 'owner-feedback-error' : 'owner-feedback-success'
+                    assetState.feedback.type === 'error'
+                      ? 'owner-feedback-error'
+                      : 'owner-feedback-success'
                   }`}
                 >
-                  {feedback.text}
+                  {assetState.feedback.text}
                 </p>
               )}
             </div>
