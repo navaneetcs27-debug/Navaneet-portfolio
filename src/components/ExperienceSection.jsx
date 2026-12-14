@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   Award,
   Briefcase,
@@ -9,83 +9,24 @@ import {
   EyeOff,
   Globe,
   Lock,
-  Trash2,
-  Upload,
+  Unlock,
 } from 'lucide-react';
 import { resumeData } from '../data/resumeData';
-import { useCertificatePdfs } from '../utils/certificatePdfs';
 import CertificateModal from './CertificateModal';
+import CertificateOwnerBar from './CertificateOwnerBar';
 
-export default function ExperienceSection() {
-  const { certFiles, uploadCertificatePdf, removeCertificatePdf, isLocalOwner } =
-    useCertificatePdfs();
+export default function ExperienceSection({ pdfManager }) {
+  const { certFiles, isLocalOwner, unlocked } = pdfManager;
   const [selectedCert, setSelectedCert] = useState(null);
   const [previewCertIds, setPreviewCertIds] = useState({});
-  const [busyCertId, setBusyCertId] = useState(null);
-  const [feedbackMap, setFeedbackMap] = useState({});
-  const inputRefs = useRef({});
+  const [openOwnerCertIds, setOpenOwnerCertIds] = useState({});
 
   const togglePreview = (certId) => {
     setPreviewCertIds((prev) => ({ ...prev, [certId]: !prev[certId] }));
   };
 
-  const handleUpload = async (certId, event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setFeedbackMap((prev) => ({
-        ...prev,
-        [certId]: { type: 'error', text: 'Please select a valid PDF file (.pdf).' },
-      }));
-      return;
-    }
-
-    setBusyCertId(certId);
-    setFeedbackMap((prev) => ({ ...prev, [certId]: null }));
-
-    try {
-      const data = await uploadCertificatePdf(certId, file);
-      setFeedbackMap((prev) => ({
-        ...prev,
-        [certId]: {
-          type: 'success',
-          text: `Saved "${data.fileName}" to public/certificates/${certId}.pdf.`,
-        },
-      }));
-    } catch (err) {
-      setFeedbackMap((prev) => ({
-        ...prev,
-        [certId]: { type: 'error', text: err.message || 'Upload failed.' },
-      }));
-    } finally {
-      setBusyCertId(null);
-    }
-  };
-
-  const handleRemove = async (certId) => {
-    setBusyCertId(certId);
-    setFeedbackMap((prev) => ({ ...prev, [certId]: null }));
-
-    try {
-      await removeCertificatePdf(certId);
-      setPreviewCertIds((prev) => ({ ...prev, [certId]: false }));
-      setFeedbackMap((prev) => ({
-        ...prev,
-        [certId]: {
-          type: 'success',
-          text: `Removed public/certificates/${certId}.pdf.`,
-        },
-      }));
-    } catch (err) {
-      setFeedbackMap((prev) => ({
-        ...prev,
-        [certId]: { type: 'error', text: err.message || 'Remove failed.' },
-      }));
-    } finally {
-      setBusyCertId(null);
-    }
+  const toggleOwnerBar = (certId) => {
+    setOpenOwnerCertIds((prev) => ({ ...prev, [certId]: !prev[certId] }));
   };
 
   return (
@@ -108,7 +49,7 @@ export default function ExperienceSection() {
             const pdfInfo = cert ? certFiles[cert.id] : null;
             const pdfUrl = pdfInfo?.url || cert?.fileUrl || '';
             const isPreviewOpen = cert ? Boolean(previewCertIds[cert.id]) : false;
-            const feedback = cert ? feedbackMap[cert.id] : null;
+            const isOwnerOpen = cert ? isLocalOwner || Boolean(openOwnerCertIds[cert.id]) : false;
 
             return (
               <article key={exp.id} className="card">
@@ -194,6 +135,17 @@ export default function ExperienceSection() {
                         </>
                       )}
 
+                      {!isLocalOwner && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => toggleOwnerBar(cert.id)}
+                        >
+                          {unlocked ? <Unlock size={14} /> : <Lock size={14} />}
+                          <span>Owner PDF</span>
+                        </button>
+                      )}
+
                       <span className="badge badge-emerald">{cert.gradeLabel}</span>
                       <span className="badge" style={{ fontFamily: 'var(--font-mono)' }}>
                         ID: {cert.certificateId}
@@ -211,66 +163,15 @@ export default function ExperienceSection() {
                       </div>
                     )}
 
-                    {isLocalOwner && (
-                      <div className="owner-panel" style={{ marginTop: 16 }}>
-                        <div className="owner-panel-header">
-                          <div className="owner-badge">
-                            <Lock size={14} />
-                            <span>Owner Certificate PDF (Local Dev Only)</span>
-                          </div>
-                          <span className="owner-hint">
-                            Attach or remove the PDF for this internship; hidden in production builds.
-                          </span>
-                        </div>
-
-                        <div className="owner-panel-actions">
-                          <input
-                            ref={(el) => {
-                              inputRefs.current[cert.id] = el;
-                            }}
-                            type="file"
-                            accept="application/pdf,.pdf"
-                            onChange={(e) => handleUpload(cert.id, e)}
-                            style={{ display: 'none' }}
-                          />
-
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={busyCertId === cert.id}
-                            onClick={() => inputRefs.current[cert.id]?.click()}
-                          >
-                            <Upload size={15} />
-                            <span>
-                              {pdfInfo?.exists ? 'Replace Certificate PDF' : 'Upload Certificate PDF'}
-                            </span>
-                          </button>
-
-                          {pdfInfo?.exists && (
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              disabled={busyCertId === cert.id}
-                              onClick={() => handleRemove(cert.id)}
-                            >
-                              <Trash2 size={15} />
-                              <span>Remove PDF</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {feedback && (
-                          <p
-                            className={`owner-feedback ${
-                              feedback.type === 'error'
-                                ? 'owner-feedback-error'
-                                : 'owner-feedback-success'
-                            }`}
-                          >
-                            {feedback.text}
-                          </p>
-                        )}
-                      </div>
+                    {isOwnerOpen && (
+                      <CertificateOwnerBar
+                        certId={cert.id}
+                        pdfInfo={pdfInfo}
+                        pdfManager={pdfManager}
+                        onRemoved={(id) =>
+                          setPreviewCertIds((prev) => ({ ...prev, [id]: false }))
+                        }
+                      />
                     )}
                   </>
                 )}

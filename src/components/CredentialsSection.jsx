@@ -5,16 +5,118 @@ import {
   Download,
   ExternalLink,
   GraduationCap,
+  Lock,
   ShieldCheck,
   Trophy,
+  Unlock,
 } from 'lucide-react';
 import { resumeData } from '../data/resumeData';
-import { useCertificatePdfs } from '../utils/certificatePdfs';
 import CertificateModal from './CertificateModal';
+import CertificateOwnerBar from './CertificateOwnerBar';
 
-export default function CredentialsSection() {
+function CertificateActionList({ certs, pdfManager, badgeToneFn, onSelectCert }) {
+  const { certFiles, isLocalOwner, unlocked } = pdfManager;
+  const [openOwnerIds, setOpenOwnerIds] = useState({});
+
+  const toggleOwner = (id) => {
+    setOpenOwnerIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  return (
+    <div className="stack-list">
+      {certs.map((cert) => {
+        const pdfInfo = certFiles[cert.id];
+        const pdfUrl = pdfInfo?.url || cert.fileUrl || '';
+        const isOwnerOpen = isLocalOwner || Boolean(openOwnerIds[cert.id]);
+        const badgeText = cert.gradeLabel || cert.badge;
+
+        return (
+          <div key={cert.id} className="edu-item" style={{ flexDirection: 'column', gap: 10 }}>
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <div>
+                <div className="edu-title">{cert.title}</div>
+                <div className="edu-sub">
+                  {cert.duration} · {cert.period} · {cert.idLabel || 'ID'}:{' '}
+                  <span style={{ fontFamily: 'var(--font-mono)' }}>{cert.certificateId}</span>
+                </div>
+                <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onSelectCert(cert)}
+                  >
+                    <Award size={14} />
+                    <span>View Certificate</span>
+                  </button>
+
+                  {pdfUrl && (
+                    <>
+                      <a
+                        href={pdfUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <ExternalLink size={14} />
+                        <span>Open PDF</span>
+                      </a>
+
+                      <a
+                        href={pdfUrl}
+                        download={pdfInfo?.fileName || `${cert.id}.pdf`}
+                        className="btn btn-primary btn-sm"
+                      >
+                        <Download size={14} />
+                        <span>Download PDF</span>
+                      </a>
+                    </>
+                  )}
+
+                  {!isLocalOwner && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => toggleOwner(cert.id)}
+                    >
+                      {unlocked ? <Unlock size={14} /> : <Lock size={14} />}
+                      <span>{pdfUrl ? 'Owner PDF' : 'Upload PDF'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <span className={`badge ${badgeToneFn(cert)}`} style={{ flexShrink: 0 }}>
+                {badgeText}
+              </span>
+            </div>
+
+            {isOwnerOpen && (
+              <div style={{ width: '100%' }}>
+                <CertificateOwnerBar
+                  certId={cert.id}
+                  pdfInfo={pdfInfo}
+                  pdfManager={pdfManager}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function CredentialsSection({ pdfManager }) {
   const [selectedCert, setSelectedCert] = useState(null);
-  const { certFiles } = useCertificatePdfs();
+  const { certFiles } = pdfManager;
 
   return (
     <section id="credentials" className="section">
@@ -54,48 +156,12 @@ export default function CredentialsSection() {
                 <span>Internship Certificates (AICTE · EduSkills)</span>
               </h3>
 
-              <div className="stack-list">
-                {resumeData.internshipCertificates.map((cert) => {
-                  const pdfInfo = certFiles[cert.id];
-                  const pdfUrl = pdfInfo?.url || cert.fileUrl || '';
-
-                  return (
-                    <div key={cert.id} className="edu-item">
-                      <div>
-                        <div className="edu-title">{cert.title}</div>
-                        <div className="edu-sub">
-                          {cert.duration} · {cert.period} · ID:{' '}
-                          <span style={{ fontFamily: 'var(--font-mono)' }}>{cert.certificateId}</span>
-                        </div>
-                        <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => setSelectedCert(cert)}
-                          >
-                            <Award size={14} />
-                            <span>View Certificate</span>
-                          </button>
-
-                          {pdfUrl && (
-                            <a
-                              href={pdfUrl}
-                              download={pdfInfo?.fileName || `${cert.id}.pdf`}
-                              className="btn btn-primary btn-sm"
-                            >
-                              <Download size={14} />
-                              <span>Download PDF</span>
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      <span className="badge badge-emerald" style={{ flexShrink: 0 }}>
-                        {cert.gradeLabel}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              <CertificateActionList
+                certs={resumeData.internshipCertificates}
+                pdfManager={pdfManager}
+                badgeToneFn={() => 'badge-emerald'}
+                onSelectCert={setSelectedCert}
+              />
             </div>
           </div>
 
@@ -146,53 +212,14 @@ export default function CredentialsSection() {
                 <span>Courses Completed (NPTEL · Swayam)</span>
               </h3>
 
-              <div className="stack-list">
-                {resumeData.nptelCertificates.map((cert) => {
-                  const pdfInfo = certFiles[cert.id];
-                  const pdfUrl = pdfInfo?.url || cert.fileUrl || '';
-
-                  return (
-                    <div key={cert.id} className="edu-item">
-                      <div>
-                        <div className="edu-title">{cert.title}</div>
-                        <div className="edu-sub">
-                          {cert.duration} · {cert.period} · Roll No:{' '}
-                          <span style={{ fontFamily: 'var(--font-mono)' }}>{cert.certificateId}</span>
-                        </div>
-                        <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => setSelectedCert(cert)}
-                          >
-                            <Award size={14} />
-                            <span>View Certificate</span>
-                          </button>
-
-                          {pdfUrl && (
-                            <a
-                              href={pdfUrl}
-                              download={pdfInfo?.fileName || `${cert.id}.pdf`}
-                              className="btn btn-primary btn-sm"
-                            >
-                              <Download size={14} />
-                              <span>Download PDF</span>
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      <span
-                        className={`badge ${
-                          cert.badge.includes('Elite') ? 'badge-emerald' : 'badge-accent'
-                        }`}
-                        style={{ flexShrink: 0 }}
-                      >
-                        {cert.badge}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              <CertificateActionList
+                certs={resumeData.nptelCertificates}
+                pdfManager={pdfManager}
+                badgeToneFn={(cert) =>
+                  cert.badge.includes('Elite') ? 'badge-emerald' : 'badge-accent'
+                }
+                onSelectCert={setSelectedCert}
+              />
 
               {resumeData.nptelSummary && (
                 <p

@@ -8,12 +8,14 @@ import CredentialsSection from './components/CredentialsSection';
 import ResumeSection from './components/ResumeSection';
 import ContactSection from './components/ContactSection';
 import { resumeData } from './data/resumeData';
+import { useCertificatePdfs } from './utils/certificatePdfs';
 
 const SECTION_IDS = ['about', 'experience', 'projects', 'skills', 'credentials', 'resume', 'contact'];
 
 export default function App() {
   const [theme, setTheme] = useState('dark');
   const [activeSection, setActiveSection] = useState('about');
+  const certPdfManager = useCertificatePdfs();
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -49,10 +51,10 @@ export default function App() {
       <Navbar theme={theme} onToggleTheme={toggleTheme} activeSection={activeSection} />
       <main>
         <Hero />
-        <ExperienceSection />
+        <ExperienceSection pdfManager={certPdfManager} />
         <ProjectsSection />
         <SkillsSection />
-        <CredentialsSection />
+        <CredentialsSection pdfManager={certPdfManager} />
         <ResumeSection />
         <ContactSection />
       </main>

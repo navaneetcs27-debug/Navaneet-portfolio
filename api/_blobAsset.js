@@ -13,7 +13,7 @@ export function jsonResponse(body, status = 200) {
   });
 }
 
-function getBlobAuthOptions() {
+export function getBlobAuthOptions() {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     return { token: process.env.BLOB_READ_WRITE_TOKEN };
   }
@@ -37,7 +37,7 @@ function getBlobAuthOptions() {
   return null;
 }
 
-function isAuthorized(request) {
+export function isAuthorized(request) {
   const ownerPasscode = process.env.OWNER_PASSCODE;
   if (!ownerPasscode) return false;
   const provided = request.headers.get('x-owner-passcode') || '';
@@ -46,7 +46,7 @@ function isAuthorized(request) {
   return crypto.timingSafeEqual(expectedDigest, providedDigest);
 }
 
-function getConfigStatus() {
+export function getConfigStatus() {
   const authOpts = getBlobAuthOptions();
   return {
     blobConfigured: Boolean(authOpts),
@@ -55,12 +55,12 @@ function getConfigStatus() {
   };
 }
 
-async function streamToJson(stream) {
+export async function streamToJson(stream) {
   const text = await new Response(stream).text();
   return JSON.parse(text);
 }
 
-async function getWithAutoAccess(urlOrPathname, authOpts, preferredAccess) {
+export async function getWithAutoAccess(urlOrPathname, authOpts, preferredAccess) {
   const order = preferredAccess === 'public' ? ['public', 'private'] : ['private', 'public'];
   let lastError;
   for (const access of order) {
@@ -77,7 +77,7 @@ async function getWithAutoAccess(urlOrPathname, authOpts, preferredAccess) {
   throw lastError;
 }
 
-async function putWithAutoAccess(pathname, body, options, preferredAccess) {
+export async function putWithAutoAccess(pathname, body, options, preferredAccess) {
   const order = preferredAccess === 'public' ? ['public', 'private'] : ['private', 'public'];
   let lastError;
   for (const access of order) {
