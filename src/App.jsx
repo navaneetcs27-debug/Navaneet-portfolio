@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Lock } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import ExperienceSection from './components/ExperienceSection';
@@ -8,7 +7,6 @@ import SkillsSection from './components/SkillsSection';
 import CredentialsSection from './components/CredentialsSection';
 import ResumeSection from './components/ResumeSection';
 import ContactSection from './components/ContactSection';
-import OwnerPortalModal from './components/OwnerPortalModal';
 import { resumeData } from './data/resumeData';
 import { useOwnerAsset } from './utils/useOwnerAsset';
 
@@ -17,7 +15,6 @@ const SECTION_IDS = ['about', 'experience', 'projects', 'skills', 'credentials',
 export default function App() {
   const [theme, setTheme] = useState('dark');
   const [activeSection, setActiveSection] = useState('about');
-  const [ownerModalOpen, setOwnerModalOpen] = useState(false);
 
   const photoManager = useOwnerAsset({
     devEndpoint: '/__owner/profile-photo',
@@ -75,7 +72,7 @@ export default function App() {
       <div className="ambient-backdrop" aria-hidden="true" />
       <Navbar theme={theme} onToggleTheme={toggleTheme} activeSection={activeSection} />
       <main>
-        <Hero photoAsset={photoManager.asset} />
+        <Hero photoManager={photoManager} />
         <ExperienceSection />
         <ProjectsSection />
         <SkillsSection />
@@ -88,38 +85,9 @@ export default function App() {
           <span>
             © {new Date().getFullYear()} {resumeData.personal.name} · {resumeData.personal.location}
           </span>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
-            <span>Built with React.js &amp; Vite</span>
-            <button
-              type="button"
-              onClick={() => setOwnerModalOpen(true)}
-              title="Owner Asset Manager"
-              aria-label="Open owner asset manager"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '4px 9px',
-                borderRadius: 6,
-                border: '1px solid var(--border-subtle)',
-                background: 'transparent',
-                color: 'var(--text-muted)',
-                fontSize: '0.78rem',
-              }}
-            >
-              <Lock size={12} />
-              <span>Owner</span>
-            </button>
-          </div>
+          <span>Built with React.js &amp; Vite</span>
         </div>
       </footer>
-
-      <OwnerPortalModal
-        open={ownerModalOpen}
-        onClose={() => setOwnerModalOpen(false)}
-        photoManager={photoManager}
-        resumeManager={resumeManager}
-      />
     </div>
   );
 }

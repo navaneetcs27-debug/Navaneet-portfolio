@@ -1,8 +1,38 @@
-import { ArrowRight, Code2, Github, Linkedin, Mail, MapPin, Phone } from 'lucide-react';
+import { useState } from 'react';
+import {
+  ArrowRight,
+  Camera,
+  Code2,
+  Github,
+  Linkedin,
+  Mail,
+  MapPin,
+  Phone,
+} from 'lucide-react';
 import { resumeData } from '../data/resumeData';
+import OwnerAssetPanel from './OwnerAssetPanel';
 
-export default function Hero({ photoAsset }) {
+export default function Hero({ photoManager }) {
   const { personal, summary, highlights } = resumeData;
+  const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
+
+  const handlePhotoSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const validMime = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+    const validExt = /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (!validMime && !validExt) {
+      photoManager.setFeedback({
+        type: 'error',
+        text: 'Please choose a JPG, PNG, or WebP image.',
+      });
+      return;
+    }
+
+    await photoManager.uploadFile(file);
+  };
 
   return (
     <section id="about" className="hero">
@@ -93,9 +123,9 @@ export default function Hero({ photoAsset }) {
             <div className="profile-card">
               <div className="profile-card-main">
                 <div className="profile-avatar-frame">
-                  {photoAsset.exists && photoAsset.url ? (
+                  {photoManager.asset.exists && photoManager.asset.url ? (
                     <img
-                      src={photoAsset.url}
+                      src={photoManager.asset.url}
                       alt={`${personal.name} profile portrait`}
                       className="profile-avatar-img"
                     />
@@ -113,8 +143,34 @@ export default function Hero({ photoAsset }) {
                     <MapPin size={13} />
                     <span>{personal.location}</span>
                   </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm profile-edit-btn"
+                    onClick={() => {
+                      setPhotoManagerOpen((prev) => !prev);
+                      photoManager.setFeedback({ type: '', text: '' });
+                    }}
+                  >
+                    <Camera size={14} />
+                    <span>{photoManagerOpen ? 'Close' : 'Change Photo'}</span>
+                  </button>
                 </div>
               </div>
+
+              {photoManagerOpen && (
+                <OwnerAssetPanel
+                  manager={photoManager}
+                  titleLocal="Owner Photo Controls (Local Dev)"
+                  titleCloud="Owner Photo Management"
+                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                  uploadLabelExists="Upload New Photo"
+                  uploadLabelMissing="Upload Photo"
+                  removeLabel="Remove"
+                  onFileSelect={handlePhotoSelect}
+                  compact
+                />
+              )}
             </div>
           </aside>
         </div>

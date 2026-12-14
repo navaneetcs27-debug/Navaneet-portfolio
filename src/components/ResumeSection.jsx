@@ -1,6 +1,16 @@
 import { useState } from 'react';
-import { Download, ExternalLink, Eye, EyeOff, FileText, Mail } from 'lucide-react';
+import {
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Lock,
+  Mail,
+  Unlock,
+} from 'lucide-react';
 import { resumeData } from '../data/resumeData';
+import OwnerAssetPanel from './OwnerAssetPanel';
 
 function formatBytes(bytes) {
   if (!bytes || Number.isNaN(bytes)) return '';
@@ -25,6 +35,20 @@ function formatDate(iso) {
 export default function ResumeSection({ resumeManager }) {
   const { personal, resume } = resumeData;
   const [showPreview, setShowPreview] = useState(false);
+  const [ownerOpen, setOwnerOpen] = useState(resumeManager.isLocalOwner);
+
+  const handleResumeSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      resumeManager.setFeedback({ type: 'error', text: 'Please select a valid PDF file (.pdf).' });
+      return;
+    }
+
+    await resumeManager.uploadFile(file);
+  };
 
   const isPubliclyVisible = resume?.visible !== false && resumeManager.asset.exists;
 
@@ -117,6 +141,21 @@ export default function ResumeSection({ resumeManager }) {
                   </a>
                 )
               )}
+
+              {!resumeManager.isLocalOwner && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setOwnerOpen((prev) => !prev);
+                    resumeManager.setFeedback({ type: '', text: '' });
+                  }}
+                  title="Owner resume management"
+                >
+                  {resumeManager.unlocked ? <Unlock size={15} /> : <Lock size={15} />}
+                  <span>Owner</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -128,6 +167,22 @@ export default function ResumeSection({ resumeManager }) {
                 className="resume-preview-frame"
               />
             </div>
+          )}
+
+          {ownerOpen && (
+            <OwnerAssetPanel
+              manager={resumeManager}
+              titleLocal="Owner Controls (Local Dev)"
+              titleCloud="Owner Resume Management"
+              hintLocal="Saves directly to public/resume.pdf."
+              hintCloud="Protected by server-side OWNER_PASSCODE & Vercel Blob storage."
+              accept="application/pdf,.pdf"
+              uploadLabelExists="Replace Resume PDF"
+              uploadLabelMissing="Upload Resume PDF"
+              removeLabel="Remove Resume"
+              onFileSelect={handleResumeSelect}
+              onAfterRemove={() => setShowPreview(false)}
+            />
           )}
         </div>
       </div>
