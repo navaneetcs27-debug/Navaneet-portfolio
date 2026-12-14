@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { del, list, put } from '@vercel/blob';
+import { del, get, list, put } from '@vercel/blob';
 
 const STATE_PATHNAME = 'portfolio/resume-state.json';
 const MAX_PDF_BYTES = 4.5 * 1024 * 1024;
@@ -14,8 +14,22 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+function getBlobToken() {
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    return process.env.BLOB_READ_WRITE_TOKEN;
+  }
+  const entry = Object.entries(process.env).find(
+    ([key, value]) => key.endsWith('_READ_WRITE_TOKEN') && Boolean(value)
+  );
+  return entry ? entry[1] : '';
+}
+
 function sanitizeFileName(rawName) {
-  const base = (rawName || 'Navaneet Resume.pdf').split(/[\\/]/).pop().replace(/[^a-zA-Z0-9 ._-]/g, '_').trim();
+  const base = (rawName || 'Navaneet Resume.pdf')
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[^a-zA-Z0-9 ._-]/g, '_')
+    .trim();
   const clean = base || 'Navaneet Resume.pdf';
   return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
 }
@@ -31,54 +45,127 @@ function isAuthorized(request) {
 
 function getConfigStatus() {
   return {
-    blobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    blobConfigured: Boolean(getBlobToken()),
     passcodeConfigured: Boolean(process.env.OWNER_PASSCODE),
   };
 }
 
-async function readBlobState() {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
+async function streamToJson(stream) {
+  const text = await new Response(stream).text();
+  return JSON.parse(text);
+}
+
+async function getWithAutoAccess(urlOrPathname, token, preferredAccess) {
+  const order = preferredAccess === 'public' ? ['public', 'private'] : ['private', 'public'];
+  let lastError;
+  for (const access of order) {
+    try {
+      const result = await get(urlOrPathname, { access, useCache: false, token });
+      if (result) {
+        return { result, access };
+      }
+      return { result: null, access };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+async function putWithAutoAccess(pathname, body, options, preferredAccess) {
+  const order = preferredAccess === 'public' ? ['public', 'private'] : ['private', 'public'];
+  let lastError;
+  for (const access of order) {
+    try {
+      const blob = await put(pathname, body, { ...options, access });
+      return { blob, access };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+async function readBlobState(token) {
   if (!token) return null;
 
   const { blobs } = await list({ prefix: STATE_PATHNAME, token });
   const stateBlob = blobs.find((item) => item.pathname === STATE_PATHNAME);
   if (!stateBlob) return null;
 
-  const res = await fetch(`${stateBlob.url}?ts=${Date.now()}`, { cache: 'no-store' });
-  if (!res.ok) return null;
-  return res.json();
+  const { result } = await getWithAutoAccess(stateBlob.pathname, token);
+  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  return streamToJson(result.stream);
 }
 
-async function writeBlobState(state) {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  await put(STATE_PATHNAME, JSON.stringify(state), {
-    access: 'public',
-    allowOverwrite: true,
-    addRandomSuffix: false,
-    cacheControlMaxAge: 0,
-    contentType: 'application/json',
-    token,
-  });
+async function writeBlobState(state, token, preferredAccess) {
+  await putWithAutoAccess(
+    STATE_PATHNAME,
+    JSON.stringify(state),
+    {
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      cacheControlMaxAge: 0,
+      contentType: 'application/json',
+      token,
+    },
+    preferredAccess
+  );
 }
 
-export async function GET() {
+export async function GET(request) {
   const config = getConfigStatus();
-  if (!config.blobConfigured) {
+  const token = getBlobToken();
+  const urlObj = new URL(request.url);
+  const serveFile = urlObj.searchParams.get('file') === '1';
+
+  if (!token) {
+    if (serveFile) {
+      return jsonResponse({ error: 'Blob storage is not configured.' }, 404);
+    }
     return jsonResponse({ source: 'static-fallback', ...config });
   }
 
   try {
-    const state = await readBlobState();
+    const state = await readBlobState(token);
+
+    if (serveFile) {
+      if (!state || state.status !== 'active' || !(state.pathname || state.url)) {
+        return jsonResponse({ error: 'Resume file not found.' }, 404);
+      }
+
+      const { result } = await getWithAutoAccess(
+        state.pathname || state.url,
+        token,
+        state.access
+      );
+      if (!result || result.statusCode !== 200 || !result.stream) {
+        return jsonResponse({ error: 'Resume file not found in Blob storage.' }, 404);
+      }
+
+      const fileName = sanitizeFileName(state.fileName);
+      return new Response(result.stream, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `inline; filename="${fileName}"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
     if (!state) {
       return jsonResponse({ source: 'static-fallback', ...config });
     }
     if (state.status === 'removed') {
       return jsonResponse({ source: 'blob', exists: false, ...config });
     }
+
+    const version = encodeURIComponent(state.updatedAt || Date.now());
     return jsonResponse({
       source: 'blob',
       exists: true,
-      url: state.url,
+      url: `/api/resume?file=1&v=${version}`,
       fileName: state.fileName || 'Navaneet Resume.pdf',
       sizeBytes: state.sizeBytes || 0,
       updatedAt: state.updatedAt || '',
@@ -86,16 +173,21 @@ export async function GET() {
     });
   } catch (err) {
     console.error('GET /api/resume error:', err);
+    if (serveFile) {
+      return jsonResponse({ error: 'Failed to load resume file.' }, 500);
+    }
     return jsonResponse({ source: 'static-fallback', ...config });
   }
 }
 
 export async function POST(request) {
   const config = getConfigStatus();
-  if (!config.passcodeConfigured || !config.blobConfigured) {
+  const token = getBlobToken();
+  if (!config.passcodeConfigured || !token) {
     return jsonResponse(
       {
-        error: 'Live resume management requires BLOB_READ_WRITE_TOKEN and OWNER_PASSCODE in Vercel Environment Variables.',
+        error:
+          'Live resume management requires BLOB_READ_WRITE_TOKEN and OWNER_PASSCODE in Vercel Environment Variables.',
         ...config,
       },
       503
@@ -124,15 +216,18 @@ export async function POST(request) {
     }
 
     const fileName = sanitizeFileName(request.headers.get('x-resume-filename'));
-    const token = process.env.BLOB_READ_WRITE_TOKEN;
-    const prevState = await readBlobState();
+    const prevState = await readBlobState(token);
 
-    const pdfBlob = await put(`portfolio/${fileName}`, buffer, {
-      access: 'public',
-      addRandomSuffix: true,
-      contentType: 'application/pdf',
-      token,
-    });
+    const { blob: pdfBlob, access } = await putWithAutoAccess(
+      `portfolio/${fileName}`,
+      buffer,
+      {
+        addRandomSuffix: true,
+        contentType: 'application/pdf',
+        token,
+      },
+      prevState?.access
+    );
 
     if (prevState?.url) {
       try {
@@ -142,33 +237,44 @@ export async function POST(request) {
       }
     }
 
+    const updatedAt = new Date().toISOString();
     const nextState = {
       status: 'active',
+      access,
+      pathname: pdfBlob.pathname,
       url: pdfBlob.url,
       fileName,
       sizeBytes: buffer.length,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
     };
-    await writeBlobState(nextState);
+    await writeBlobState(nextState, token, access);
 
     return jsonResponse({
       source: 'blob',
       exists: true,
-      ...nextState,
+      url: `/api/resume?file=1&v=${encodeURIComponent(updatedAt)}`,
+      fileName: nextState.fileName,
+      sizeBytes: nextState.sizeBytes,
+      updatedAt: nextState.updatedAt,
       ...config,
     });
   } catch (err) {
     console.error('POST /api/resume error:', err);
-    return jsonResponse({ error: 'Failed to upload resume to Vercel Blob.' }, 500);
+    return jsonResponse(
+      { error: err?.message || 'Failed to upload resume to Vercel Blob.' },
+      500
+    );
   }
 }
 
 export async function DELETE(request) {
   const config = getConfigStatus();
-  if (!config.passcodeConfigured || !config.blobConfigured) {
+  const token = getBlobToken();
+  if (!config.passcodeConfigured || !token) {
     return jsonResponse(
       {
-        error: 'Live resume management requires BLOB_READ_WRITE_TOKEN and OWNER_PASSCODE in Vercel Environment Variables.',
+        error:
+          'Live resume management requires BLOB_READ_WRITE_TOKEN and OWNER_PASSCODE in Vercel Environment Variables.',
         ...config,
       },
       503
@@ -180,8 +286,7 @@ export async function DELETE(request) {
   }
 
   try {
-    const token = process.env.BLOB_READ_WRITE_TOKEN;
-    const prevState = await readBlobState();
+    const prevState = await readBlobState(token);
     if (prevState?.url) {
       try {
         await del(prevState.url, { token });
@@ -190,14 +295,19 @@ export async function DELETE(request) {
       }
     }
 
-    await writeBlobState({
-      status: 'removed',
-      updatedAt: new Date().toISOString(),
-    });
+    await writeBlobState(
+      {
+        status: 'removed',
+        access: prevState?.access || 'private',
+        updatedAt: new Date().toISOString(),
+      },
+      token,
+      prevState?.access
+    );
 
     return jsonResponse({ source: 'blob', exists: false, ...config });
   } catch (err) {
     console.error('DELETE /api/resume error:', err);
-    return jsonResponse({ error: 'Failed to remove resume.' }, 500);
+    return jsonResponse({ error: err?.message || 'Failed to remove resume.' }, 500);
   }
 }
