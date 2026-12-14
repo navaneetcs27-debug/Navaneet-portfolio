@@ -136,7 +136,7 @@ export default function Hero() {
             </div>
           </div>
 
-          <div className="hero-showcase">
+          <aside className="hero-showcase" aria-label="Profile Photo">
             <div className="profile-card">
               <div className="profile-card-main">
                 <div className="profile-avatar-frame">
@@ -270,55 +270,7 @@ export default function Hero() {
                 </div>
               )}
             </div>
-
-            <aside className="terminal-card" aria-label="Developer Profile Summary">
-              <div className="terminal-header">
-                <div className="terminal-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-                <span className="terminal-title">navaneet.profile.json</span>
-              </div>
-
-              <div className="terminal-body">
-                <div className="code-line">
-                  <span className="code-bracket">{'{'}</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;name&quot;:</span>
-                  <span className="code-str">&quot;Navaneet&quot;,</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;education&quot;:</span>
-                  <span className="code-str">&quot;B.Tech CSE @ IILM (2023–2027)&quot;,</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;cgpa&quot;:</span>
-                  <span className="code-str">&quot;7.20 / 10&quot;,</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;primaryStack&quot;:</span>
-                  <span className="code-str">[&quot;React.js&quot;, &quot;Node.js&quot;, &quot;Express&quot;, &quot;MongoDB&quot;],</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;coreLanguages&quot;:</span>
-                  <span className="code-str">[&quot;Java&quot;, &quot;JavaScript&quot;, &quot;Python&quot;, &quot;SQL&quot;],</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;focus&quot;:</span>
-                  <span className="code-str">&quot;REST APIs &amp; Scalable Web Apps&quot;,</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-key">&nbsp;&nbsp;&quot;dsaSolved&quot;:</span>
-                  <span className="code-str">&quot;150+ problems&quot;</span>
-                </div>
-                <div className="code-line">
-                  <span className="code-bracket">{'}'}</span>
-                </div>
-              </div>
-            </aside>
-          </div>
+          </aside>
         </div>
 
         <div className="metrics-strip">
