@@ -293,6 +293,7 @@ export function useOwnerAsset({
     passcode,
     setPasscode,
     unlocked,
+    setUnlocked,
     cloudConfig,
     verifyPasscode,
     uploadFile,

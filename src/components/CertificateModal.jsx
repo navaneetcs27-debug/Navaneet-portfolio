@@ -4,8 +4,6 @@ import {
   Copy,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -33,10 +31,8 @@ function getDetailBoxes(certificate) {
 
 export default function CertificateModal({ certificate, pdfInfo, onClose }) {
   const [copied, setCopied] = useState(false);
-  const [showPdf, setShowPdf] = useState(false);
 
   useEffect(() => {
-    setShowPdf(false);
     setCopied(false);
   }, [certificate?.id]);
 
@@ -66,7 +62,11 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
       aria-labelledby="cert-modal-title"
       onClick={onClose}
     >
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-panel"
+        style={{ maxWidth: pdfUrl ? 820 : 680 }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="exp-card-top" style={{ marginBottom: 14 }}>
           <div>
             <span className="badge badge-emerald" style={{ marginBottom: 8 }}>
@@ -92,6 +92,31 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
           Issued by <strong>{certificate.issuer}</strong>
         </p>
 
+        {pdfUrl && (
+          <div style={{ marginBottom: 18 }}>
+            <div className="resume-preview-wrap" style={{ marginBottom: 12 }}>
+              <iframe
+                src={pdfUrl}
+                title={`${certificate.title} PDF`}
+                className="resume-preview-frame"
+                style={{ height: 480 }}
+              />
+            </div>
+
+            <div className="project-actions" style={{ borderTop: 0, paddingTop: 0 }}>
+              <a href={pdfUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                <ExternalLink size={15} />
+                <span>Open in New Tab</span>
+              </a>
+
+              <a href={pdfUrl} download={pdfFileName} className="btn btn-primary btn-sm">
+                <Download size={15} />
+                <span>Download PDF</span>
+              </a>
+            </div>
+          </div>
+        )}
+
         <div className="arch-grid">
           {detailBoxes.map((box) => (
             <div key={box.label} className="arch-box">
@@ -101,7 +126,7 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
           ))}
         </div>
 
-        <div className="edu-item" style={{ marginBottom: 16 }}>
+        <div className="edu-item" style={{ marginBottom: 14 }}>
           <div>
             <div className="contact-label">{idLabel}</div>
             <div
@@ -117,45 +142,9 @@ export default function CertificateModal({ certificate, pdfInfo, onClose }) {
           </button>
         </div>
 
-        <p style={{ margin: '0 0 16px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+        <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
           Authorized by: {certificate.signatories}
         </p>
-
-        {pdfUrl && (
-          <>
-            <div className="project-actions" style={{ marginBottom: showPdf ? 16 : 0 }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setShowPdf((prev) => !prev)}
-              >
-                {showPdf ? <EyeOff size={15} /> : <Eye size={15} />}
-                <span>{showPdf ? 'Hide PDF' : 'Preview PDF'}</span>
-              </button>
-
-              <a href={pdfUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                <ExternalLink size={15} />
-                <span>Open PDF</span>
-              </a>
-
-              <a href={pdfUrl} download={pdfFileName} className="btn btn-primary btn-sm">
-                <Download size={15} />
-                <span>Download PDF</span>
-              </a>
-            </div>
-
-            {showPdf && (
-              <div className="resume-preview-wrap">
-                <iframe
-                  src={pdfUrl}
-                  title={`${certificate.title} PDF Preview`}
-                  className="resume-preview-frame"
-                  style={{ height: 460 }}
-                />
-              </div>
-            )}
-          </>
-        )}
       </div>
     </div>
   );
