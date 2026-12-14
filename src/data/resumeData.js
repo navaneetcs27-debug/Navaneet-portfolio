@@ -191,8 +191,7 @@ export const resumeData = {
       grade: 'P',
       gradeLabel: 'Grade P (Pass)',
       signatories: 'Dr. Buddha Chandrasekhar (CCO, AICTE) & Shubhajit Jagadev (CEO, EduSkills)',
-      // Optional: place PDF in public/certificates/ and set fileUrl: '/certificates/mern-internship.pdf'
-      fileUrl: '',
+      fileUrl: '/certificates/eduskills-mern-cert.pdf',
     },
     {
       id: 'eduskills-java-cert',
@@ -207,8 +206,7 @@ export const resumeData = {
       grade: 'E',
       gradeLabel: 'Grade E (Excellent · 80–89%)',
       signatories: 'Dr. Buddha Chandrasekhar (CCO, AICTE) & Shubhajit Jagadev (CEO, EduSkills)',
-      // Optional: place PDF in public/certificates/ and set fileUrl: '/certificates/java-internship.pdf'
-      fileUrl: '',
+      fileUrl: '/certificates/eduskills-java-cert.pdf',
     },
   ],
 
@@ -232,7 +230,7 @@ export const resumeData = {
       certificateId: 'NPTEL26CS141S1088504013',
       signatories:
         'Prof. Kishore Kothapalli (IIIT Hyderabad) & Prof. Andrew Thangaraj (NPTEL Coordinator, IIT Madras)',
-      fileUrl: '',
+      fileUrl: '/certificates/nptel-privacy-security-2026.pdf',
     },
     {
       id: 'nptel-social-networks-2026',
@@ -250,7 +248,7 @@ export const resumeData = {
       certificateId: 'NPTEL26CS135S988504013',
       signatories:
         'Prof. Andrew Thangaraj (IITM) & Prof. Vignesh Muthuvijayan (NPTEL Coordinator, IIT Madras)',
-      fileUrl: '',
+      fileUrl: '/certificates/nptel-social-networks-2026.pdf',
     },
   ],
 

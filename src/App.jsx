@@ -10,7 +10,6 @@ import ResumeSection from './components/ResumeSection';
 import ContactSection from './components/ContactSection';
 import OwnerPortalModal from './components/OwnerPortalModal';
 import { resumeData } from './data/resumeData';
-import { useCertificatePdfs } from './utils/certificatePdfs';
 import { useOwnerAsset } from './utils/useOwnerAsset';
 
 const SECTION_IDS = ['about', 'experience', 'projects', 'skills', 'credentials', 'resume', 'contact'];
@@ -20,7 +19,6 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('about');
   const [ownerModalOpen, setOwnerModalOpen] = useState(false);
 
-  const certPdfManager = useCertificatePdfs();
   const photoManager = useOwnerAsset({
     devEndpoint: '/__owner/profile-photo',
     apiEndpoint: '/api/profile-photo',
@@ -78,10 +76,10 @@ export default function App() {
       <Navbar theme={theme} onToggleTheme={toggleTheme} activeSection={activeSection} />
       <main>
         <Hero photoAsset={photoManager.asset} />
-        <ExperienceSection pdfManager={certPdfManager} />
+        <ExperienceSection />
         <ProjectsSection />
         <SkillsSection />
-        <CredentialsSection pdfManager={certPdfManager} />
+        <CredentialsSection />
         <ResumeSection resumeManager={resumeManager} />
         <ContactSection />
       </main>
@@ -121,7 +119,6 @@ export default function App() {
         onClose={() => setOwnerModalOpen(false)}
         photoManager={photoManager}
         resumeManager={resumeManager}
-        certPdfManager={certPdfManager}
       />
     </div>
   );

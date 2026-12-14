@@ -10,7 +10,6 @@ const RESUME_PDF_PATH = path.join(PUBLIC_DIR, 'resume.pdf');
 const RESUME_META_PATH = path.join(PUBLIC_DIR, 'resume-meta.json');
 const PHOTO_PATH = path.join(PUBLIC_DIR, 'profile-photo.jpg');
 const PHOTO_META_PATH = path.join(PUBLIC_DIR, 'profile-photo-meta.json');
-const CERTS_DIR = path.join(PUBLIC_DIR, 'certificates');
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 function detectPdfType(buffer) {
@@ -179,13 +178,6 @@ function handleAssetMutation(
   res.end(JSON.stringify({ error: 'Method not allowed' }));
 }
 
-function getCertPaths(certId) {
-  return {
-    pdfPath: path.join(CERTS_DIR, `${certId}.pdf`),
-    metaPath: path.join(CERTS_DIR, `${certId}.meta.json`),
-  };
-}
-
 function localOwnerAssetsPlugin() {
   return {
     name: 'local-owner-assets',
@@ -239,59 +231,6 @@ function localOwnerAssetsPlugin() {
           filenameHeader: 'x-photo-filename',
           detectType: detectImageType,
           invalidError: 'Invalid image. Please upload a JPG, PNG, or WebP photo.',
-        });
-      });
-
-      server.middlewares.use('/certificates/', (req, res, next) => {
-        const cleanUrl = (req.url || '').split('?')[0].replace(/^\/+/, '');
-        const match = cleanUrl.match(/^([a-z0-9-]+)\.pdf$/);
-        if (!match) {
-          next();
-          return;
-        }
-        const certId = match[1];
-        const { pdfPath, metaPath } = getCertPaths(certId);
-        serveAssetFile(req, res, next, pdfPath, metaPath, `${certId}.pdf`, 'application/pdf');
-      });
-
-      server.middlewares.use('/__owner/certificates', (req, res) => {
-        const cleanUrl = (req.url || '').split('?')[0].replace(/^\/+/, '');
-
-        if (!cleanUrl && req.method === 'GET') {
-          res.setHeader('Content-Type', 'application/json');
-          const result = {};
-          if (fs.existsSync(CERTS_DIR)) {
-            for (const entry of fs.readdirSync(CERTS_DIR)) {
-              if (entry.endsWith('.pdf')) {
-                const id = entry.slice(0, -4);
-                const { pdfPath, metaPath } = getCertPaths(id);
-                result[id] = readAssetStatus(pdfPath, metaPath, entry, 'application/pdf');
-              }
-            }
-          }
-          res.statusCode = 200;
-          res.end(JSON.stringify(result));
-          return;
-        }
-
-        if (!/^[a-z0-9-]+$/.test(cleanUrl)) {
-          res.statusCode = 400;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ error: 'Invalid certificate identifier.' }));
-          return;
-        }
-
-        const { pdfPath, metaPath } = getCertPaths(cleanUrl);
-        handleAssetMutation(req, res, {
-          targetDir: CERTS_DIR,
-          filePath: pdfPath,
-          metaPath,
-          fallbackName: `${cleanUrl}.pdf`,
-          defaultExt: '.pdf',
-          defaultContentType: 'application/pdf',
-          filenameHeader: 'x-certificate-filename',
-          detectType: detectPdfType,
-          invalidError: 'Invalid file. Please upload a valid PDF document.',
         });
       });
     },

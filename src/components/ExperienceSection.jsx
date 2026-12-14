@@ -1,12 +1,7 @@
-import { useState } from 'react';
-import { Award, Briefcase, Calendar, Globe } from 'lucide-react';
+import { Award, Briefcase, Calendar, ExternalLink, Globe } from 'lucide-react';
 import { resumeData } from '../data/resumeData';
-import CertificateModal from './CertificateModal';
 
-export default function ExperienceSection({ pdfManager }) {
-  const { certFiles } = pdfManager;
-  const [selectedCert, setSelectedCert] = useState(null);
-
+export default function ExperienceSection() {
   return (
     <section id="experience" className="section">
       <div className="container">
@@ -65,16 +60,18 @@ export default function ExperienceSection({ pdfManager }) {
                   ))}
                 </div>
 
-                {cert && (
+                {cert?.fileUrl && (
                   <div className="project-actions" style={{ marginTop: 18 }}>
-                    <button
-                      type="button"
+                    <a
+                      href={cert.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
                       className="btn btn-secondary btn-sm"
-                      onClick={() => setSelectedCert(cert)}
                     >
                       <Award size={15} />
                       <span>View Certificate</span>
-                    </button>
+                      <ExternalLink size={13} />
+                    </a>
 
                     <span className="badge badge-emerald">{cert.gradeLabel}</span>
                     <span className="badge" style={{ fontFamily: 'var(--font-mono)' }}>
@@ -87,12 +84,6 @@ export default function ExperienceSection({ pdfManager }) {
           })}
         </div>
       </div>
-
-      <CertificateModal
-        certificate={selectedCert}
-        pdfInfo={selectedCert ? certFiles[selectedCert.id] : null}
-        onClose={() => setSelectedCert(null)}
-      />
     </section>
   );
 }

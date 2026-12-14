@@ -1,16 +1,7 @@
-import { useState } from 'react';
-import {
-  Award,
-  BookOpen,
-  ExternalLink,
-  GraduationCap,
-  ShieldCheck,
-  Trophy,
-} from 'lucide-react';
+import { Award, BookOpen, ExternalLink, GraduationCap, ShieldCheck, Trophy } from 'lucide-react';
 import { resumeData } from '../data/resumeData';
-import CertificateModal from './CertificateModal';
 
-function CertificateList({ certs, badgeToneFn, onSelectCert }) {
+function CertificateList({ certs, badgeToneFn }) {
   return (
     <div className="stack-list">
       {certs.map((cert) => {
@@ -24,16 +15,20 @@ function CertificateList({ certs, badgeToneFn, onSelectCert }) {
                 {cert.duration} · {cert.period} · {cert.idLabel || 'ID'}:{' '}
                 <span style={{ fontFamily: 'var(--font-mono)' }}>{cert.certificateId}</span>
               </div>
-              <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => onSelectCert(cert)}
-                >
-                  <Award size={14} />
-                  <span>View Certificate</span>
-                </button>
-              </div>
+              {cert.fileUrl && (
+                <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
+                  <a
+                    href={cert.fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <Award size={14} />
+                    <span>View Certificate</span>
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
+              )}
             </div>
 
             <span className={`badge ${badgeToneFn(cert)}`} style={{ flexShrink: 0 }}>
@@ -46,10 +41,7 @@ function CertificateList({ certs, badgeToneFn, onSelectCert }) {
   );
 }
 
-export default function CredentialsSection({ pdfManager }) {
-  const [selectedCert, setSelectedCert] = useState(null);
-  const { certFiles } = pdfManager;
-
+export default function CredentialsSection() {
   return (
     <section id="credentials" className="section">
       <div className="container">
@@ -91,7 +83,6 @@ export default function CredentialsSection({ pdfManager }) {
               <CertificateList
                 certs={resumeData.internshipCertificates}
                 badgeToneFn={() => 'badge-emerald'}
-                onSelectCert={setSelectedCert}
               />
             </div>
           </div>
@@ -148,7 +139,6 @@ export default function CredentialsSection({ pdfManager }) {
                 badgeToneFn={(cert) =>
                   cert.badge.includes('Elite') ? 'badge-emerald' : 'badge-accent'
                 }
-                onSelectCert={setSelectedCert}
               />
 
               {resumeData.nptelSummary && (
@@ -188,12 +178,6 @@ export default function CredentialsSection({ pdfManager }) {
           </div>
         </div>
       </div>
-
-      <CertificateModal
-        certificate={selectedCert}
-        pdfInfo={selectedCert ? certFiles[selectedCert.id] : null}
-        onClose={() => setSelectedCert(null)}
-      />
     </section>
   );
 }

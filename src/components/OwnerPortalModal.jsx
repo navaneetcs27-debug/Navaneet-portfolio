@@ -1,27 +1,9 @@
 import { useRef, useState } from 'react';
-import {
-  Camera,
-  FileText,
-  KeyRound,
-  Lock,
-  ShieldCheck,
-  Trash2,
-  Unlock,
-  Upload,
-  X,
-} from 'lucide-react';
-import { resumeData } from '../data/resumeData';
+import { Camera, FileText, KeyRound, Lock, Trash2, Unlock, Upload, X } from 'lucide-react';
 
-export default function OwnerPortalModal({
-  open,
-  onClose,
-  photoManager,
-  resumeManager,
-  certPdfManager,
-}) {
+export default function OwnerPortalModal({ open, onClose, photoManager, resumeManager }) {
   const photoInputRef = useRef(null);
   const resumeInputRef = useRef(null);
-  const certInputRefs = useRef({});
   const [passcodeInput, setPasscodeInput] = useState('');
   const [statusMsg, setStatusMsg] = useState(null);
   const [unlocking, setUnlocking] = useState(false);
@@ -29,13 +11,7 @@ export default function OwnerPortalModal({
   if (!open) return null;
 
   const isLocal = photoManager.isLocalOwner;
-  const isUnlocked =
-    isLocal || (photoManager.unlocked && resumeManager.unlocked && certPdfManager.unlocked);
-
-  const allCerts = [
-    ...(resumeData.internshipCertificates || []),
-    ...(resumeData.nptelCertificates || []),
-  ];
+  const isUnlocked = isLocal || (photoManager.unlocked && resumeManager.unlocked);
 
   const handleUnlockAll = async (e) => {
     e.preventDefault();
@@ -59,7 +35,6 @@ export default function OwnerPortalModal({
 
       photoManager.setPasscode(passcodeInput);
       resumeManager.setPasscode(passcodeInput);
-      await certPdfManager.verifyPasscode(passcodeInput);
       photoManager.setUnlocked(true);
       resumeManager.setUnlocked(true);
       setPasscodeInput('');
@@ -74,7 +49,6 @@ export default function OwnerPortalModal({
   const handleLockAll = () => {
     photoManager.lock();
     resumeManager.lock();
-    certPdfManager.lock();
     setStatusMsg(null);
   };
 
@@ -110,33 +84,6 @@ export default function OwnerPortalModal({
     }
   };
 
-  const handleCertUpload = async (certId, event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setStatusMsg({ type: 'error', text: 'Please select a valid PDF file.' });
-      return;
-    }
-    setStatusMsg(null);
-    try {
-      await certPdfManager.uploadCertificatePdf(certId, file);
-      setStatusMsg({ type: 'success', text: `Uploaded certificate PDF (${file.name}).` });
-    } catch (err) {
-      setStatusMsg({ type: 'error', text: err?.message || 'Certificate upload failed.' });
-    }
-  };
-
-  const handleCertRemove = async (certId) => {
-    setStatusMsg(null);
-    try {
-      await certPdfManager.removeCertificatePdf(certId);
-      setStatusMsg({ type: 'success', text: 'Removed certificate PDF.' });
-    } catch (err) {
-      setStatusMsg({ type: 'error', text: err?.message || 'Could not remove certificate PDF.' });
-    }
-  };
-
   return (
     <div
       className="modal-backdrop"
@@ -168,8 +115,7 @@ export default function OwnerPortalModal({
         </div>
 
         <p className="project-desc" style={{ marginBottom: 16 }}>
-          Manage your profile photo, resume PDF, and certificate PDFs without cluttering public
-          cards.
+          Update or remove your Profile Photo and Resume PDF anytime.
         </p>
 
         {!isUnlocked ? (
@@ -228,7 +174,9 @@ export default function OwnerPortalModal({
             <div className="edu-item" style={{ flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
                 <FileText size={16} style={{ color: 'var(--accent-primary)' }} />
-                <span>Resume PDF ({resumeManager.asset.exists ? resumeManager.asset.fileName : 'None'})</span>
+                <span>
+                  Resume PDF ({resumeManager.asset.exists ? resumeManager.asset.fileName : 'None'})
+                </span>
               </div>
               <div className="owner-panel-actions">
                 <input
@@ -258,70 +206,6 @@ export default function OwnerPortalModal({
                     <span>Remove</span>
                   </button>
                 )}
-              </div>
-            </div>
-
-            <div className="edu-item" style={{ flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                <ShieldCheck size={16} style={{ color: 'var(--accent-secondary)' }} />
-                <span>Certificate PDFs</span>
-              </div>
-              <div className="stack-list" style={{ width: '100%' }}>
-                {allCerts.map((cert) => {
-                  const pdfInfo = certPdfManager.certFiles[cert.id];
-                  const isBusy = certPdfManager.busyCertId === cert.id;
-                  return (
-                    <div
-                      key={cert.id}
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 10,
-                        paddingTop: 8,
-                        borderTop: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{cert.title}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                          {pdfInfo?.exists ? `Attached: ${pdfInfo.fileName}` : 'No PDF attached'}
-                        </div>
-                      </div>
-                      <div className="owner-panel-actions">
-                        <input
-                          ref={(el) => {
-                            certInputRefs.current[cert.id] = el;
-                          }}
-                          type="file"
-                          accept="application/pdf,.pdf"
-                          onChange={(e) => handleCertUpload(cert.id, e)}
-                          style={{ display: 'none' }}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled={isBusy}
-                          onClick={() => certInputRefs.current[cert.id]?.click()}
-                        >
-                          <Upload size={13} />
-                          <span>{pdfInfo?.exists ? 'Replace' : 'Upload'}</span>
-                        </button>
-                        {pdfInfo?.exists && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            disabled={isBusy}
-                            onClick={() => handleCertRemove(cert.id)}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             </div>
 
