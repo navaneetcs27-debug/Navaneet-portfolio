@@ -163,10 +163,27 @@ export default function CredentialsSection() {
 
               <div className="stack-list">
                 {resumeData.certifications.map((cert) => (
-                  <div key={cert.issuer} className="edu-item">
+                  <div key={cert.id || `${cert.issuer}-${cert.title}`} className="edu-item">
                     <div>
-                      <div className="edu-title">{cert.issuer}</div>
-                      <div className="edu-sub">{cert.title}</div>
+                      <div className="edu-title">{cert.title}</div>
+                      <div className="edu-sub">
+                        {cert.issuer}
+                        {cert.date && cert.date !== cert.year ? ` · Completed ${cert.date}` : ''}
+                      </div>
+                      {cert.fileUrl && (
+                        <div className="hero-cta-row" style={{ margin: '10px 0 0', gap: 8 }}>
+                          <a
+                            href={cert.fileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Award size={14} />
+                            <span>View Certificate</span>
+                            <ExternalLink size={13} />
+                          </a>
+                        </div>
+                      )}
                     </div>
                     <span className="badge badge-accent" style={{ flexShrink: 0 }}>
                       {cert.year}
