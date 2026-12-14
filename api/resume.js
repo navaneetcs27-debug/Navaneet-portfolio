@@ -14,14 +14,28 @@ function jsonResponse(body, status = 200) {
   });
 }
 
-function getBlobToken() {
+function getBlobAuthOptions() {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
-    return process.env.BLOB_READ_WRITE_TOKEN;
+    return { token: process.env.BLOB_READ_WRITE_TOKEN };
   }
-  const entry = Object.entries(process.env).find(
+  const tokenEntry = Object.entries(process.env).find(
     ([key, value]) => key.endsWith('_READ_WRITE_TOKEN') && Boolean(value)
   );
-  return entry ? entry[1] : '';
+  if (tokenEntry) {
+    return { token: tokenEntry[1] };
+  }
+
+  if (process.env.BLOB_STORE_ID) {
+    return { storeId: process.env.BLOB_STORE_ID };
+  }
+  const storeEntry = Object.entries(process.env).find(
+    ([key, value]) => key.endsWith('_STORE_ID') && Boolean(value)
+  );
+  if (storeEntry) {
+    return { storeId: storeEntry[1] };
+  }
+
+  return null;
 }
 
 function sanitizeFileName(rawName) {
@@ -44,8 +58,10 @@ function isAuthorized(request) {
 }
 
 function getConfigStatus() {
+  const authOpts = getBlobAuthOptions();
   return {
-    blobConfigured: Boolean(getBlobToken()),
+    blobConfigured: Boolean(authOpts),
+    authMode: authOpts?.token ? 'token' : authOpts?.storeId ? 'oidc' : 'none',
     passcodeConfigured: Boolean(process.env.OWNER_PASSCODE),
   };
 }
@@ -55,12 +71,12 @@ async function streamToJson(stream) {
   return JSON.parse(text);
 }
 
-async function getWithAutoAccess(urlOrPathname, token, preferredAccess) {
+async function getWithAutoAccess(urlOrPathname, authOpts, preferredAccess) {
   const order = preferredAccess === 'public' ? ['public', 'private'] : ['private', 'public'];
   let lastError;
   for (const access of order) {
     try {
-      const result = await get(urlOrPathname, { access, useCache: false, token });
+      const result = await get(urlOrPathname, { access, useCache: false, ...authOpts });
       if (result) {
         return { result, access };
       }
@@ -86,19 +102,19 @@ async function putWithAutoAccess(pathname, body, options, preferredAccess) {
   throw lastError;
 }
 
-async function readBlobState(token) {
-  if (!token) return null;
+async function readBlobState(authOpts) {
+  if (!authOpts) return null;
 
-  const { blobs } = await list({ prefix: STATE_PATHNAME, token });
+  const { blobs } = await list({ prefix: STATE_PATHNAME, ...authOpts });
   const stateBlob = blobs.find((item) => item.pathname === STATE_PATHNAME);
   if (!stateBlob) return null;
 
-  const { result } = await getWithAutoAccess(stateBlob.pathname, token);
+  const { result } = await getWithAutoAccess(stateBlob.pathname, authOpts);
   if (!result || result.statusCode !== 200 || !result.stream) return null;
   return streamToJson(result.stream);
 }
 
-async function writeBlobState(state, token, preferredAccess) {
+async function writeBlobState(state, authOpts, preferredAccess) {
   await putWithAutoAccess(
     STATE_PATHNAME,
     JSON.stringify(state),
@@ -107,7 +123,7 @@ async function writeBlobState(state, token, preferredAccess) {
       addRandomSuffix: false,
       cacheControlMaxAge: 0,
       contentType: 'application/json',
-      token,
+      ...authOpts,
     },
     preferredAccess
   );
@@ -115,11 +131,11 @@ async function writeBlobState(state, token, preferredAccess) {
 
 export async function GET(request) {
   const config = getConfigStatus();
-  const token = getBlobToken();
+  const authOpts = getBlobAuthOptions();
   const urlObj = new URL(request.url);
   const serveFile = urlObj.searchParams.get('file') === '1';
 
-  if (!token) {
+  if (!authOpts) {
     if (serveFile) {
       return jsonResponse({ error: 'Blob storage is not configured.' }, 404);
     }
@@ -127,7 +143,7 @@ export async function GET(request) {
   }
 
   try {
-    const state = await readBlobState(token);
+    const state = await readBlobState(authOpts);
 
     if (serveFile) {
       if (!state || state.status !== 'active' || !(state.pathname || state.url)) {
@@ -136,7 +152,7 @@ export async function GET(request) {
 
       const { result } = await getWithAutoAccess(
         state.pathname || state.url,
-        token,
+        authOpts,
         state.access
       );
       if (!result || result.statusCode !== 200 || !result.stream) {
@@ -182,12 +198,12 @@ export async function GET(request) {
 
 export async function POST(request) {
   const config = getConfigStatus();
-  const token = getBlobToken();
-  if (!config.passcodeConfigured || !token) {
+  const authOpts = getBlobAuthOptions();
+  if (!config.passcodeConfigured || !authOpts) {
     return jsonResponse(
       {
         error:
-          'Live resume management requires BLOB_READ_WRITE_TOKEN and OWNER_PASSCODE in Vercel Environment Variables.',
+          'Live resume management requires a connected Vercel Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN) and OWNER_PASSCODE in Vercel Environment Variables.',
         ...config,
       },
       503
@@ -216,7 +232,7 @@ export async function POST(request) {
     }
 
     const fileName = sanitizeFileName(request.headers.get('x-resume-filename'));
-    const prevState = await readBlobState(token);
+    const prevState = await readBlobState(authOpts);
 
     const { blob: pdfBlob, access } = await putWithAutoAccess(
       `portfolio/${fileName}`,
@@ -224,14 +240,14 @@ export async function POST(request) {
       {
         addRandomSuffix: true,
         contentType: 'application/pdf',
-        token,
+        ...authOpts,
       },
       prevState?.access
     );
 
     if (prevState?.url) {
       try {
-        await del(prevState.url, { token });
+        await del(prevState.url, authOpts);
       } catch (cleanupErr) {
         console.error('Old resume blob cleanup failed:', cleanupErr);
       }
@@ -247,7 +263,7 @@ export async function POST(request) {
       sizeBytes: buffer.length,
       updatedAt,
     };
-    await writeBlobState(nextState, token, access);
+    await writeBlobState(nextState, authOpts, access);
 
     return jsonResponse({
       source: 'blob',
@@ -269,12 +285,12 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   const config = getConfigStatus();
-  const token = getBlobToken();
-  if (!config.passcodeConfigured || !token) {
+  const authOpts = getBlobAuthOptions();
+  if (!config.passcodeConfigured || !authOpts) {
     return jsonResponse(
       {
         error:
-          'Live resume management requires BLOB_READ_WRITE_TOKEN and OWNER_PASSCODE in Vercel Environment Variables.',
+          'Live resume management requires a connected Vercel Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN) and OWNER_PASSCODE in Vercel Environment Variables.',
         ...config,
       },
       503
@@ -286,10 +302,10 @@ export async function DELETE(request) {
   }
 
   try {
-    const prevState = await readBlobState(token);
+    const prevState = await readBlobState(authOpts);
     if (prevState?.url) {
       try {
-        await del(prevState.url, { token });
+        await del(prevState.url, authOpts);
       } catch (cleanupErr) {
         console.error('Resume blob deletion failed:', cleanupErr);
       }
@@ -301,7 +317,7 @@ export async function DELETE(request) {
         access: prevState?.access || 'private',
         updatedAt: new Date().toISOString(),
       },
-      token,
+      authOpts,
       prevState?.access
     );
 
